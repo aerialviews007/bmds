@@ -63,6 +63,39 @@ python -m esptool --chip esp32p4 -p /dev/ttyUSB0 -b 460800 write_flash \
     0x2000 bootloader.bin 0x8000 partition-table.bin 0x10000 bmds_bringup_p4c5.bin
 ```
 
+## Tools you need (Fedora)
+
+- `esptool`: `sudo dnf install esptool` (needs v4.7+ to know the ESP32-C5; if
+  Fedora's build is older: `pipx install esptool`).
+- USB serial: the debug port's CH343P is handled by the in-kernel `ch343`
+  driver (kernel ≥ 6.10, so Fedora 45 as-is — no vendor/out-of-tree driver).
+  It appears as `/dev/ttyUSB0`.
+- A serial monitor: `sudo dnf install picocom` (`picocom -b 115200 /dev/ttyUSB0`)
+  or `screen`/`minicom`. No ESP-IDF needed for any of this.
+
+## ESP32-C5 (Wi-Fi slave) firmware — flash only if needed
+
+Phase A does not touch the C5: it has its esp-hosted slave firmware preflashed
+and lives in the C5's own flash. Reflash it only to restore a known-good state
+(if someone wiped it — S1 towards C5 + esptool reaches it):
+
+```
+curl -LO https://github.com/osptek/devboard-esp32p4c5_module/raw/main/firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin
+sha256sum ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin   # a9b2eaec9428...c39a73
+```
+
+Put **S1 towards C5**, then:
+
+```
+python -m esptool --chip esp32c5 -p /dev/ttyUSB0 -b 460800 \
+    --before default_reset --after hard_reset \
+    write_flash 0x0 ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin
+```
+
+Put **S1 back towards P4** when done. If esptool can't reach a C5 that was
+just blanked, hold K2/boot the C5 side way (same button serves the selected
+side through U10) or plug while holding.
+
 ## Building it yourself
 
 ESP-IDF v6.2-dev (the revision BMDS pins, `~/esp/esp-idf`):
