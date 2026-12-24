@@ -126,3 +126,18 @@ Front 30P J3 panel family (undocumented controller — ask OSPTek); camera (no C
 BMDS); the optional PoE adapter (GPIO35 collides with BOOT — the board owner's choice); a
 rebuilt C5 coprocessor image (the factory 2.12.9 slave is the contract until the module-internal
 SDIO lines close).
+
+## 6. Bench runbook for the layer-4 gates (build 4)
+
+`devplan/osptek-p4c5-bench-test-plan-layer4.md` — the board-owner guide for the
+driver gates, keyed to image `bmds_layer4_flash.bin` (16 MB @0x0, sha256
+1680163d…). Dry-run on esp-emu 1.6.0 against the emulator variant of these
+bytes (usbHost.portCount=0 source patch, reverted): SD green (auto-mounted
+/sd0/p0; note: manual `mount /sd0/p0 …` FAILS by design — never document it as
+a step), Wi-Fi green through join+DHCP+NTP+ping (expect the 'not back after 3
+tries' retry jitter before the joined line; emulator net is myssid/mypassword,
+gateway 10.0.2.1), audio green (codec id 0x8311, 603 periods 0 late, I2S WAV
+holds the tone at ~439.8 Hz parsed raw), display+touch IDENTIFY green only
+(TC358762 800x480 computed; frames/touch/enumeration stay bench-only).
+Emulator Scanout/WindowManager warnings = the DSI model gap, and on silicon
+with a panel attached those same lines become a real frame-path fault.
