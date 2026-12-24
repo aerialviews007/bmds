@@ -8,6 +8,7 @@ facts that hold on every board go in [`../platforms/`](../platforms/) instead.
 |---|---|---|---|
 | Olimex ESP32-P4-PC | `olimex_esp32p4_pc` | [`olimex-esp32p4-pc.md`](olimex-esp32p4-pc.md) | supported |
 | M5Stack Tab5 | `m5stack_tab5` | [`m5stack-tab5.md`](m5stack-tab5.md) | being ported (`devplan/tab5.md`) |
+| OSPTek ESP32-P4C5-Module dev board | `osptek_esp32p4c5` | [`osptek-esp32p4c5.md`](osptek-esp32p4c5.md) | being ported (`devplan/osptek-p4c5.md`) |
 
 A build is for one board, chosen when it is configured (`docs/BUILDING.md`): its update packages
 name it, and a board refuses another board's package.

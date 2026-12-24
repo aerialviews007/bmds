@@ -49,7 +49,8 @@ PSRAM), 16 MB of flash, HDMI out, four USB-A ports, 100 Mbit Ethernet, a microSD
 codec with a 3.5 mm jack, and USB-C for power and the serial console. BMDS runs on the chip
 revisions before v3.0 (ours are v1.3); boards with v3 silicon need a separate build that hasn't
 been tried yet. See [`docs/boards/olimex-esp32p4-pc.md`](docs/boards/olimex-esp32p4-pc.md) for everything
-known about the board; a port to the M5Stack Tab5 is under way ([`devplan/tab5.md`](devplan/tab5.md)).
+known about the board; ports to the M5Stack Tab5 ([`devplan/tab5.md`](devplan/tab5.md)) and to the
+OSPTek ESP32-P4C5-Module dev board ([`devplan/osptek-p4c5.md`](devplan/osptek-p4c5.md)) are under way.
 
 ## Getting started
 

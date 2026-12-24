@@ -1,0 +1,35 @@
+# The OSPTek ESP32-P4C5-Module's configuration, layered over the repository's
+# sdkconfig.defaults when a build is configured for it (BMDS_BOARD=osptek_esp32p4c5;
+# docs/BUILDING.md). Only what is this board's goes here.
+
+CONFIG_BMDS_BOARD_OSPTEK_ESP32P4C5=y
+
+# P4 v3.x silicon on our unit (esp-gbx's esptool read: v3.2; a v1.x build would be
+# a separate image, as on the Olimex board). The bring-up app's boot log confirms
+# this against hardware.
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+CONFIG_ESP32P4_REV_MIN_301=y
+
+# 16 MB Boya NOR (JEDEC 68 40 18, read over the CH343P); the factory bootloader runs
+# it in QIO, so the IDF Boya driver must know the chip.
+CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP=y
+
+# 32 MB in-package AP PSRAM, at 250 MHz: selectable only on v3.x revisions, which
+# this board's silicon is (the repository default's 200 MHz is the v1 parts' ceiling).
+CONFIG_SPIRAM_SPEED_250M=y
+
+# The console is UART0 through the debug port J7's CH343P (GPIO37/38): no USB
+# connector reaches the USB-Serial/JTAG pads (GPIO24/25 sit on header J2).
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_TX_GPIO=37
+CONFIG_ESP_CONSOLE_UART_RX_GPIO=38
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# The QIO bootloader at the debug log level overflows the 0x2000..0x8000 boot gap on
+# this board's layout (esp-gbx's finding); WARN fits.
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# The ESP32-C5 esp-hosted slave rides SDMMC slot 1.
+CONFIG_SD_ENABLE_SDIO_SUPPORT=y
