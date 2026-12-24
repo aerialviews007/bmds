@@ -62,7 +62,11 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      `2bc37fd` polled FT5x06 + `touchChoices`, `588c16a` six-byte point fix); boarddef gains
      `.display` (probe order: RPi 7" first at `0x45`, ST7102 second), `.touch` +
      `.touchChoices`, pins 22/23 claimed as Device. Gates stay open: emulator DSI model not
-     built; bench run is the gate.
+     built; bench run is the gate. Smoke boot on `qemu-src-bmds-p4` (16 MB merged image):
+     all stages green but `usb` (by design), shell reached; the fork's `esp32p4_panelid`
+     slave at `0x55` (reg `0x0000`→3) makes it identify the ST7102 and compute its mode —
+     the models run in the emulator; its gate for the RPi 7" is a TC358762+ATTINY model at
+     `0x45` in the fork.
    - **SD/MMC**: 4-bit mount at boot (boarddef `.sdCard` set); gate `mount /sd0/p0 /data`,
      `cfg` leads there.
    - **USB host + HID**: USB-A ports (boarddef `.usbHost`): enumeration, a stick as
