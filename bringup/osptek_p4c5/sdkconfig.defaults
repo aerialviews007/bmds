@@ -1,0 +1,33 @@
+# ESP-IDF defaults for the OSPTek ESP32-P4C5-Module dev board bring-up.
+# Facts: docs/boards/osptek-esp32p4c5.md (carrier V1.5 schematic, core-board pin
+# table, esp-gbx's hardware-confirmed reads).
+
+# P4 v3.x silicon (esp-gbx's esptool read: v3.2). A v1.x image is separate.
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+CONFIG_ESP32P4_REV_MIN_301=y
+
+# 16 MB flash, QIO 80 MHz (factory bootloader runs it so); JEDEC 68 40 18 = Boya.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP=y
+
+# 32 MB in-package AP PSRAM at 250 MHz (v3.x only; v1 parts top out at 200).
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_250M=y
+
+# Console: UART0 through the debug port J7's CH343P (TX 37, RX 38). No USB
+# connector reaches the USB-Serial/JTAG pads (GPIO24/25 are header-only).
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_TX_GPIO=37
+CONFIG_ESP_CONSOLE_UART_RX_GPIO=38
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# The QIO bootloader at debug log level overflows the 0x2000..0x8000 gap on this
+# board's layout (esp-gbx's finding); WARN fits.
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# Heartbeat task resolution for the SMP proof.
+CONFIG_FREERTOS_HZ=1000
