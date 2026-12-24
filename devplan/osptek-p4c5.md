@@ -31,12 +31,13 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
    and the main image booting to the console/Loader stage in the emulator.
    **Gate: the owner bench-flashing this image and the boot log reaching Loader/healthy.**
    (The interactive shell waits on layer 3's UART console — the UsbSerialConsole stage
-   cannot bind the CH343P.)
-3. **Console + power-up + storage + network bring-up**: a BMDS `Console` over the J7
-   UART0/CH343P path (bmds_console has only UsbSerial/Pty/Screen/Null today — the native
-   USB-Serial/JTAG pads, GPIO24/25 `USB1P1_*`, reach only header J2 on this carrier, so the
-   UsbSerialConsole stage fails here by design; verify: V1.5 sheet U9/CH343P + J2 pin rows)
-   so the shell runs on this board; boot log closes the chip facts against esp-gbx; SD mount
+   cannot bind the CH343P.) Done in `60c6803`: bmds_io's `io/uartN` console (devplan/io.md
+   §11.1) is the terminal — `Board::uartConsole` starts the board's UART as `io/uart0`
+   (`/dev/ttyS0`) at the io stage and the boot shell binds it through
+   `Io::uartPortConsole()`. Emulator: Stages console/shell/healthy pass, only 'usb' fails;
+   help/stats/Ctrl-C round-trip over the serial. Release `bmds-base-osptek-p4c5-v2`.)
+3. **Console + power-up + storage + network bring-up**: the console part is done (see 2).
+   Boot log closes the chip facts against esp-gbx; SD mount
    at 4-bit; Wi-Fi on the C5 (esp-hosted 2.x: CLK 18, CMD 19, D0-3 14-17, reset 54).
 4. **Display**: the 4.3" ST7102 kit on J6 first (2 lanes 820 Mbps, software reset, backlight +
    touch-INT jumpers to GPIO23/22), then the RPi 7" (TC358762 bridge + MCU sequencer, FT5x06
