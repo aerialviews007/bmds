@@ -73,15 +73,20 @@ python -m esptool --chip esp32p4 -p /dev/ttyUSB0 -b 460800 write_flash \
 - A serial monitor: `sudo dnf install picocom` (`picocom -b 115200 /dev/ttyUSB0`)
   or `screen`/`minicom`. No ESP-IDF needed for any of this.
 
-## ESP32-C5 (Wi-Fi slave) firmware — flash only if needed
+## ESP32-C5 (Wi-Fi slave) firmware — flash it unless you know it's intact
 
-Phase A does not touch the C5: it has its esp-hosted slave firmware preflashed
-and lives in the C5's own flash. Reflash it only to restore a known-good state
-(if someone wiped it — S1 towards C5 + esptool reaches it):
+OSPTek's guide says the module ships with this esp-hosted slave firmware
+preflashed; whether YOUR unit still has it is unverifiable until a phase that
+talks to the C5 (Wi-Fi bring-up). The factory image is in this repo at
+`bringup/osptek_p4c5/firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin`
+(also on the release, and canonical at OSPTek's repo —
+<https://github.com/osptek/devboard-esp32p4c5_module/raw/main/firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin>,
+sha256 `a9b2eaec9428ba37fc4aec23f16908462215eecef230e61ffab8b44f81c39a73`).
+Rewriting it is always safe: it is the factory content. When in doubt, flash it:
 
 ```
-curl -LO https://github.com/osptek/devboard-esp32p4c5_module/raw/main/firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin
-sha256sum ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin   # a9b2eaec9428...c39a73
+# from a clone of this branch (port/osptek-p4c5):
+sha256sum bringup/osptek_p4c5/firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin
 ```
 
 Put **S1 towards C5**, then:
