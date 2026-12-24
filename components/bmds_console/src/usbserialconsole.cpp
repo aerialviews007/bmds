@@ -180,6 +180,10 @@ UsbSerialConsole &UsbSerialConsole::instance() {
         return *console;
 }
 
+bool UsbSerialConsole::created() {
+        return console.isCreated();
+}
+
 void UsbSerialConsole::isr(void *arg) {
         static_cast<UsbSerialConsole *>(arg)->handleInterrupt();
         return;

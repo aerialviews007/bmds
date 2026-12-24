@@ -70,6 +70,9 @@ class UsbSerialConsole final : public Console {
                 /** @brief Returns the console. `init()` must have succeeded. */
                 static UsbSerialConsole &instance();
 
+                /** @brief Returns true once `init()` succeeded and the console exists. */
+                static bool created();
+
                 using Console::write;
 
                 const char    *name() const override { return "usb"; }

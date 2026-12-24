@@ -65,6 +65,9 @@ namespace {
         // Pid 1: the serial shell, a login shell (devplan/processes.md §3.4), leading a session on
         // the serial console. It never ends.
         bmds::Error startSerialShell() {
+                // The console stage failed (the board has no console USB, or init ran out of memory):
+                // no shell, but the boot goes on - asserting here would take the whole system down.
+                if (!bmds::UsbSerialConsole::created()) return bmds::Error::NotSupported;
                 bmds::Console &console = bmds::UsbSerialConsole::instance();
                 auto [handle, err] = bmds::FileHandle::open(console, bmds::FileHandle::ReadWrite);
                 if (err.isError()) return err;
