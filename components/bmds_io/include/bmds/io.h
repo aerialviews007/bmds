@@ -32,7 +32,16 @@
 
 BMDS_NAMESPACE_BEGIN
 
+class Console;
+
 namespace Io {
+
+        /**
+         * @brief The running UART port @p port's terminal (`io/uartN`: devplan/io.md
+         *        §11.1, `/dev/ttySN`), or nullptr while the port is not running. On
+         *        boards that flag `uartConsole` this is the console's terminal.
+         */
+        Console *uartPortConsole(unsigned port);
 
         /**
          * @brief The boot stage: makes the registry and records the board's pads.

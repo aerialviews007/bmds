@@ -13,6 +13,7 @@
 #include <bmds/apps.h>
 #include <bmds/audiodevice.h>
 #include <bmds/boot.h>
+#include <bmds/board.h>
 #include <bmds/cfg.h>
 #include <bmds/clipboard.h>
 #include <bmds/ethernetdevice.h>
@@ -67,8 +68,11 @@ namespace {
         bmds::Error startSerialShell() {
                 // The console stage failed (the board has no console USB, or init ran out of memory):
                 // no shell, but the boot goes on - asserting here would take the whole system down.
-                if (!bmds::UsbSerialConsole::created()) return bmds::Error::NotSupported;
-                bmds::Console &console = bmds::UsbSerialConsole::instance();
+                bmds::Console *consolePtr = nullptr;
+                if (bmds::UsbSerialConsole::created()) consolePtr = &bmds::UsbSerialConsole::instance();
+                else if (bmds::board().uartConsole) consolePtr = bmds::Io::uartPortConsole(bmds::board().uart.port);
+                if (consolePtr == nullptr) return bmds::Error::NotSupported;
+                bmds::Console &console = *consolePtr;
                 auto [handle, err] = bmds::FileHandle::open(console, bmds::FileHandle::ReadWrite);
                 if (err.isError()) return err;
                 bmds::FdTable fds;
@@ -106,8 +110,19 @@ namespace {
                 return bmds::UsbDevice::init(loader);
         }
 
+        // The system console: the USB console when the board wires one. Boards
+        // that flag `uartConsole` (a USB-UART bridge on the carrier, no console
+        // USB) get their terminal from the io stage's UART port instead; the
+        // shell binds it when it starts.
+        bmds::Error initConsole() {
+                const bmds::Error err = bmds::UsbSerialConsole::init();
+                if (bmds::UsbSerialConsole::created()) return err;
+                if (bmds::board().uartConsole) return bmds::Error::Ok;
+                return err;
+        }
+
         constexpr bmds::Boot::Stage SystemStages[] = {
-                {"console", bmds::UsbSerialConsole::init},
+                {"console", initConsole},
                 {"io", bmds::Io::init}, // who holds each pin (devplan/io.md): before any driver claims
                 {"window",
                  bmds::PsramWindow::init}, // the PSRAM addresses after the heap's: large blocks, programs' pages

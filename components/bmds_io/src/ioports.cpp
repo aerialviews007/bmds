@@ -13,6 +13,7 @@
 #include <cstring>
 #include <new>
 #include <utility>
+#include <bmds/board.h>
 #include <bmds/gpiochip.h>
 #include <bmds/io.h>
 #include <bmds/ioport.h>
@@ -334,6 +335,15 @@ namespace {
 
 namespace IoSetups {
 
+        // The running port's terminal, or nullptr: asked for when the boot shell
+        // must bind the console to a UART (boards flagging `uartConsole`).
+        Console *portConsole(unsigned n) {
+                if (!state.isCreated() || n >= UartCount) return nullptr;
+                Mutex::Locker lock(state->lock, WaitForever);
+                UartPort &p = state->uarts[n];
+                return p.running ? static_cast<Console *>(p.console) : nullptr;
+        }
+
         Error startPorts() {
                 if (state.isCreated()) return Error::Ok;
                 State *s = state.create();
@@ -350,6 +360,25 @@ namespace IoSetups {
                 {
                         Mutex::Locker lock(s->lock, WaitForever);
                         for (unsigned n = 0; n < UartCount; ++n) applyUart(n);
+                        // The board's console UART: boards that flag `uartConsole` reach their
+                        // console through a carrier's USB-UART bridge wired to `board().uart`,
+                        // and have no console USB. Start that port at boot whatever sysconf
+                        // says (an `io/uartN` value for the port wins if it got going).
+                        if (board().uartConsole) {
+                                const unsigned n = unsigned(board().uart.port);
+                                if (n < UartCount) {
+                                        UartPort &p = s->uarts[n];
+                                        String    value(MemSpace::Psram);
+                                        if (!p.running && (SysConf::get(p.id, value).isError() || value.isEmpty())) {
+                                                IoUartSetup b;
+                                                b.tx    = board().uart.tx;
+                                                b.rx    = board().uart.rx;
+                                                b.baud  = static_cast<uint32_t>(board().uart.baud);
+                                                b.force = true; // the bridge's pins, on purpose
+                                                startUart(n, p, b);
+                                        }
+                                }
+                        }
                 }
                 if (const Error err = s->watcher.start(StringView("io"), changed, nullptr); err.isError()) return err;
                 if (const Error err = startSpiPorts(); err.isError()) return err;
@@ -361,5 +390,13 @@ namespace IoSetups {
         }
 
 } // namespace IoSetups
+
+namespace Io {
+
+        Console *uartPortConsole(unsigned port) {
+                return IoSetups::portConsole(port);
+        }
+
+} // namespace Io
 
 BMDS_NAMESPACE_END

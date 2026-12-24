@@ -134,6 +134,7 @@ struct BoardUart {
                 uint8_t port = 0;    ///< UART controller index.
                 GpioNum tx = NoGpio; ///< TX GPIO.
                 GpioNum rx = NoGpio; ///< RX GPIO.
+                int     baud = 115200; ///< Bits per second.
 };
 
 /** @brief microSD card on the SDMMC host. */
@@ -452,6 +453,7 @@ struct Board {
                 Span<const BoardLineStep> powerOn;       ///< Lines set at boot, in order, before any driver starts.
                 bool          usbSerialJtag = false; ///< USB-Serial/JTAG is wired to a connector (the console port).
                 bool              usbDeviceOnConsole = false; ///< The OTG FS controller can take the console port.
+                bool              uartConsole = false;        ///< Console port is a USB-UART bridge on `uart` (see UsbSerialConsole).
                 BoardUart     uart = {};             ///< Auxiliary serial UART.
                 BoardLine         statusLed = {};        ///< User LED (asserted = lit).
                 BoardLine         userButton = {};       ///< User button (asserted = pressed).

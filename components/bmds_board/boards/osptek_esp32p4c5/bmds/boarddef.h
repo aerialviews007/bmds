@@ -132,6 +132,7 @@ namespace Detail {
                 // VBUS, USB-A host otherwise; BMDS uses no console USB, so the mux stays host-side.
                 .usbSerialJtag = false,
                 .usbDeviceOnConsole = false,
+                .uartConsole = true, // J7's CH343 bridge: the console is this UART, not USB-Serial/JTAG
                 .uart = {.port = 0, .tx = 37, .rx = 38},
                 .statusLed = {}, // D4/D5 are VIN presence LEDs, not controllable
                 // BOOT button (K2); shared with the download strap and the PoE adapter's TXD1.
