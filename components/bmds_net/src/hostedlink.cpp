@@ -307,16 +307,19 @@ Error HostedLink::send(Interface interface, uint8_t number, Span<const Span<cons
                 if (int64_t(System::uptimeUs()) >= until) return Error::Timeout;
                 Task::sleep(1);
         }
-        // Whole blocks, then the rest, each transfer ending at StreamEnd.
+        // Whole blocks, then the rest, each transfer ending at StreamEnd. The last
+        // chunk is padded out to a whole block and sent as a block transfer, as
+        // esp-hosted's host does: the slave reads only the header's length from the
+        // packet and discards the padding, and byte-mode tails are not all
+        // transports'/models' equal-precision.
         size_t         left = total;
         const uint8_t *from = h;
         while (left > 0) {
-                const size_t    chunk = left >= BlockBytes ? left / BlockBytes * BlockBytes : left;
-                const esp_err_t e = chunk >= BlockBytes ? sdmmc_io_write_blocks(_card, 1, StreamEnd - left, from, chunk)
-                                                        : sdmmc_io_write_bytes(_card, 1, StreamEnd - left, from, chunk);
+                const size_t    chunk = left >= BlockBytes ? left / BlockBytes * BlockBytes : BlockBytes;
+                const esp_err_t e = sdmmc_io_write_blocks(_card, 1, StreamEnd - left, from, chunk);
                 if (e != ESP_OK) return Error::fromEspErr(e);
                 from += chunk;
-                left -= chunk;
+                left -= chunk < left ? chunk : left;
         }
         _txCount = (_txCount + needed) % TokenModulo;
         ++_txSequence;
