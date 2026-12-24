@@ -36,14 +36,29 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
    (`/dev/ttyS0`) at the io stage and the boot shell binds it through
    `Io::uartPortConsole()`. Emulator: Stages console/shell/healthy pass, only 'usb' fails;
    help/stats/Ctrl-C round-trip over the serial. Release `bmds-base-osptek-p4c5-v2`.)
-3. **Console + power-up + storage + network bring-up**: the console part is done (see 2).
-   Boot log closes the chip facts against esp-gbx; SD mount
-   at 4-bit; Wi-Fi on the C5 (esp-hosted 2.x: CLK 18, CMD 19, D0-3 14-17, reset 54).
-4. **Display**: the 4.3" ST7102 kit on J6 first (2 lanes 820 Mbps, software reset, backlight +
-   touch-INT jumpers to GPIO23/22), then the RPi 7" (TC358762 bridge + MCU sequencer, FT5x06
-   polled). Touch ST712x at 0x55; identify what answers at `0x28` on i2c0.
-5. **Audio + USB-A host**: ES8311 through NS4150B (STD 53 gating), USB-A enumeration with a stick.
-6. **Update path + docs close-out**: `build update` package, recovery round-trip, every
+3. **Console + boot-log facts**: console DONE (see 2 for the UART-console wiring). Boot log
+   closes the chip facts against esp-gbx. (SD and Wi-Fi moved into the layer-4 driver set.)
+4. **BMDS drivers** (branch `port/osptek-p4c5-bmds-drivers`, owner's scope 2026-12-24):
+   - **Wi-Fi through the module's built-in C5**: BMDS speaks esp-hosted itself
+     (`bmds_net/wifidevice.cpp`, not the esp_hosted host lib); SDIO pins CLK18 CMD19
+     D0-3 14-17, reset GPIO54, slave preflashed 2.12.9. Gate: `wifi` joins an SSID,
+     `ping` answers.
+   - **Display = the Raspberry Pi 7" Touch Display** (800x480) on the carrier's rear 15P
+     DSI connector (the RPi-compatible FPC): TC358762 bridge + the panel's ATTINY88 power
+     sequencer at 0x45 (BMDS `DsiPanelModel.bridge` + `sequencerUp/Down`, already generic),
+     touch FT5x06-family 0x38 polled (no INT line), 5V/GND jumpers from the header. Add the
+     BoardPanel enum + Models entry (Models static_assert!) and set `.display` in boarddef
+     with the 800x480 mode; the 4.3" ST7102 kit stays an optional second panel for
+     cross-checking. Emulator: needs the qemu-src-bmds-p4 fork's DSI model (not built yet).
+     Gate: `display start` shows the desktop; `display compare` checks pixels; touch moves
+     the pointer.
+   - **SD/MMC**: 4-bit mount at boot (boarddef `.sdCard` set); gate `mount /sd0/p0 /data`,
+     `cfg` leads there.
+   - **USB host + HID**: USB-A ports (boarddef `.usbHost`): enumeration, a stick as
+     storage, a keyboard/mouse through bmds_input; gate `usb` list + typing on the shell.
+   - **Audio**: ES8311 (0x18 on i2c0) through the NS4150B auto-direction line (STD 53
+     gating); gate `audio test` out of the speaker jack.
+5. **Update path + docs close-out**: `build update` package, recovery round-trip, every
    **(unconfirmed)** closed or honestly marked.
 
 ## 3. Open items carried in the board doc
