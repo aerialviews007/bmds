@@ -4,6 +4,35 @@ Standalone ESP-IDF app that proves the bare board before the BMDS layers go on
 top (phased port per `devplan/osptek-p4c5.md`): boot, the J7 UART console, the
 16 MB flash, the 32 MB PSRAM, and FreeRTOS on both cores.
 
+## Validate on the emulator first (no board needed)
+
+Espressif's official emulator, `esp-emu` (self-contained x86_64 Linux binary —
+on Fedora nothing else to install, not even QEMU):
+
+```
+# 1. the emulator (hash-check against SHA256SUMS on the release page):
+curl -LO https://github.com/espressif/esp-emulator/releases/download/v1.6.0/esp-emu-1.6.0-x86_64-unknown-linux-gnu.tar.gz
+curl -LO https://github.com/espressif/esp-emulator/releases/download/v1.6.0/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+tar xzf esp-emu-1.6.0-x86_64-unknown-linux-gnu.tar.gz
+
+# 2. the same image the hardware takes:
+curl -LO https://github.com/aerialviews007/bmds/releases/download/bringup-osptek-p4c5-v1/bringup_flash.bin
+
+# 3. boot it:
+./esp-emu-1.6.0-x86_64-unknown-linux-gnu/esp-emu \
+    --chip esp32p4 --firmware bringup_flash.bin --psram-size 32M
+```
+
+The same PASS ladder as the bench run appears on the terminal (expect ~150x
+slower than real time: the PSRAM pattern pass takes a couple of minutes, and
+the beats print ~15 s apart). `Ctrl-C` ends it. The 32 MB PSRAM the emulator
+models is what the image's `CONFIG_SPIRAM_SPEED_250M` reads back — matching
+`total=32768 KB` is meaningful, not assumed.
+
+(This is what passes on our CI box; the deeper patched QEMU fork with I2C/DSI
+models is internal and not needed for phase A.)
+
 ## Flashing (what to download)
 
 The release for this tag carries `bringup_flash.bin`: the complete 16 MB flash
@@ -14,7 +43,8 @@ switch **S1 towards P4**. Download-mode entry is automatic (DTR/RTS through
 U10); if esptool can't connect, hold **K2 (BOOT)** while plugging in, or hold
 it through a reset.
 
-From any machine with `esptool` (pip install esptool):
+From any machine with `esptool` (Fedora: `sudo dnf install esptool`, or
+`pipx install esptool`):
 
 ```
 python -m esptool --chip esp32p4 -p /dev/ttyUSB0 -b 460800 \
