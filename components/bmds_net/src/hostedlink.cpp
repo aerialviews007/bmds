@@ -103,8 +103,10 @@ Error HostedLink::start() {
         }
         std::memset(card, 0, sizeof(sdmmc_card_t));
         // Powered, held in reset briefly, let go: its ROM, then esp-hosted's slave, starts.
+        // A board without a power/en line (a fixed supply) drives nothing there.
         Error err = BoardLines::set(w.reset, true, LineTimeoutMs);
-        if (err.isOk()) err = BoardLines::set(w.power, true, LineTimeoutMs);
+        if (err.isOk() && (w.power.isGpio() || w.power.isExpanderPin()))
+                err = BoardLines::set(w.power, true, LineTimeoutMs);
         if (err.isOk()) Task::sleep(ResetMs);
         if (err.isOk()) err = BoardLines::set(w.reset, false, LineTimeoutMs);
         // Its SDIO hardware answers before its firmware runs, which resets the peripheral as it
