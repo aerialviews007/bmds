@@ -91,7 +91,15 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
    - **USB host + HID**: USB-A ports (boarddef `.usbHost`): enumeration, a stick as
      storage, a keyboard/mouse through bmds_input; gate `usb` list + typing on the shell.
      Stage starts (`USB: host 0 started`) but enumeration is not emulatable — esp-emu
-     issue #104 (no host-mode OTG device-side model); bench gate.
+     issue #104 (no host-mode OTG device-side model); bench gate. Upstream evidence
+     posted 2026-12-24 (comment on #104): `hcd_init` spins at hcd_dwc2.c:434 —
+     GINTSTS_CMOD never becomes host — sometimes with an instruction-fetch fault.
+     Bench recipe: power the board, plug a keyboard then a mouse into the USB-A;
+     expect `USB: 1: vvvv:pppp, full|high speed` then `keyboard` / `mouse, N buttons,
+     a wheel`, keys reaching the shell and the pointer on the desktop; `usb` stats:
+     `hid_reports` ticks, `rearm_failures`/`unhandled_halts`/`unhandled_hcint` stay 0.
+     Boot-protocol mouse decoding (overflow bits, wheel, the Microsoft 5-button
+     extension) moved into MouseLayout::decodeBoot with host tests (`input.cpp`).
    - **Audio**: ES8311 (0x18 on i2c0) through the NS4150B auto-direction line (STD 53
      gating); gate `audio test` out of the speaker jack.
      *Emulator-green 2026-12-24*: `--i2c-dev 0:0x18,reg=0xfd=0x83,reg=0xfe=0x11,

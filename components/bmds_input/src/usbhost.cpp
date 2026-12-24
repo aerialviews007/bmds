@@ -649,14 +649,9 @@ void UsbHost::hidReport(uint8_t address, uint8_t instance, const uint8_t *data, 
         } else if (h != nullptr && h->kind == Hid::Kind::Mouse && h->reportProtocol) {
                 PointerEvent p;
                 if (h->layout.decode(Span<const uint8_t>(data, length), p)) Input::pointer(p); // else another ID's
-        } else if (h != nullptr && h->kind == Hid::Kind::Mouse && length >= 3) {
-                // Boot mouse: buttons, x, y (signed), and a wheel byte on many.
-                PointerEvent p;
-                p.buttons = data[0];
-                p.dx = static_cast<int8_t>(data[1]);
-                p.dy = static_cast<int8_t>(data[2]);
-                if (length >= 4) p.wheel = static_cast<int8_t>(data[3]);
-                Input::pointer(p);
+        } else if (h != nullptr && h->kind == Hid::Kind::Mouse) {
+                PointerEvent p; // boot protocol: buttons, x, y, and a wheel byte on many
+                if (MouseLayout::decodeBoot(Span<const uint8_t>(data, length), p)) Input::pointer(p);
         }
         if (h != nullptr && h->kind == Hid::Kind::Pad) {
                 h->retryMs = static_cast<uint32_t>(System::uptimeUs() / 1000) + PadPollMs; // service() asks then

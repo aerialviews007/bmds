@@ -66,6 +66,16 @@ class MouseLayout {
                  */
                 bool decode(Span<const uint8_t> report, PointerEvent &event) const;
 
+                /**
+                 * @brief Decodes a boot-protocol mouse report (no layout needed).
+                 * @return False when shorter than the mandatory 3 bytes.
+                 *
+                 * Buttons, X and Y; the 4th byte is the wheel where the device
+                 * has one, and a 5th byte's 0x10/0x20 bits are the 4th and 5th
+                 * buttons on Microsoft-style 5-button boot devices.
+                 */
+                static bool decodeBoot(Span<const uint8_t> report, PointerEvent &event);
+
         private:
                 struct Builder;
 

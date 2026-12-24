@@ -416,6 +416,27 @@ TEST_CASE("MouseLayout: a classic wheel mouse") {
         CHECK(!m.decode(Span<const uint8_t>(report, 2), e)); // too short for Y
 }
 
+TEST_CASE("MouseLayout: boot reports, the overflow bits, and the 5-button extension") {
+        bmds::PointerEvent e;
+        const uint8_t base[] = {0x07, 0xff, 0x01}; // every button, dx -1, dy +1
+        REQUIRE(bmds::MouseLayout::decodeBoot(Span<const uint8_t>(base, 3), e));
+        CHECK(e.buttons == (bmds::PointerEvent::Left | bmds::PointerEvent::Right | bmds::PointerEvent::Middle));
+        CHECK(e.dx == -1);
+        CHECK(e.dy == 1);
+        CHECK(e.wheel == 0);
+        const uint8_t wheel[] = {0x09, 0x7f, 0x80, 0xff}; // left, an overflow bit set, dx +127, dy -128, wheel -1
+        REQUIRE(bmds::MouseLayout::decodeBoot(Span<const uint8_t>(wheel, 4), e));
+        CHECK(e.buttons == bmds::PointerEvent::Left); // the 0x08 overflow bit is not a button
+        CHECK(e.dx == 127);
+        CHECK(e.dy == -128);
+        CHECK(e.wheel == -1);
+        const uint8_t five[] = {0x01, 0x00, 0x00, 0x01, 0x30}; // wheel +1, the 4th and 5th buttons
+        REQUIRE(bmds::MouseLayout::decodeBoot(Span<const uint8_t>(five, 5), e));
+        CHECK(e.wheel == 1);
+        CHECK(e.buttons == 0x19); // left, the 4th, the 5th
+        CHECK(!bmds::MouseLayout::decodeBoot(Span<const uint8_t>(base, 2), e)); // too short
+}
+
 TEST_CASE("MouseLayout: a receiver's mouse after its keyboard, 12-bit motion, by report ID") {
         const bmds::MouseLayout m = layoutOf(ReceiverMouse, sizeof(ReceiverMouse));
         REQUIRE(m.isValid());

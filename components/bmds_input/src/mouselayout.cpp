@@ -98,4 +98,18 @@ bool MouseLayout::decode(Span<const uint8_t> report, PointerEvent &event) const 
         return true;
 }
 
+bool MouseLayout::decodeBoot(Span<const uint8_t> report, PointerEvent &event) {
+        const uint8_t *data = report.data();
+        if (report.size() < 3) return false;
+        event = PointerEvent();
+        event.buttons = static_cast<uint8_t>(data[0] & 0x07u);
+        if (report.size() >= 5) // the Microsoft boot extension: two more buttons
+                event.buttons = static_cast<uint8_t>(event.buttons | ((data[4] & 0x10u) ? 0x08u : 0u) |
+                                                     ((data[4] & 0x20u) ? 0x10u : 0u));
+        event.dx = static_cast<int8_t>(data[1]);
+        event.dy = static_cast<int8_t>(data[2]);
+        if (report.size() >= 4) event.wheel = static_cast<int8_t>(data[3]);
+        return true;
+}
+
 BMDS_NAMESPACE_END
