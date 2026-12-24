@@ -53,11 +53,11 @@ picocom). Power-cycle with K2 released. Expect, in order:
    then the IDF secondary bootloader — at WARN level on this layout, so it is
    short. No `flash read err` / download-mode loop.
 2. `BRINGUP osptek_p4c5 phase A: <build date>` — the app reached `app_main`.
-3. `BRINGUP chip: model=12 rev_id=30x cores=2` — model 12 is the ESP32-P4;
-   rev_id 3xx is the v3.x silicon the image assumes. A `Chip was not found`
-   reset loop here means the rev settings were wrong for the chip.
-4. `BRINGUP flash: size=16 MB` + `BRINGUP PASS flash` — the Boya 16 MB part
-   answered at QIO/DIO 80 MHz.
+3. `BRINGUP chip: model=18 rev_id=30x cores=2` — model 18 is the ESP32-P4 in
+   this IDF's enum; rev_id 3xx is the v3.x silicon the image assumes. A
+   `Chip was not found` reset loop here means the rev settings were wrong.
+4. `BRINGUP flash: size=16 MB` + `BRINGUP PASS flash` — the 16 MB part
+   answered at 80 MHz.
 5. `BRINGUP psram: total=32...` — the in-package 32 MB PSRAM was found at
    250 MHz (v3.x-only rate). Then 16 MB of it is pattern-written and verified:
    takes a few seconds. `BRINGUP PASS psram (16 MB written and verified)` —

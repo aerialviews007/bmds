@@ -31,7 +31,7 @@ static void printChipInfo() {
     esp_chip_info(&info);
     printf("BRINGUP chip: model=%d rev_id=%d cores=%u features=0x%lx\n", info.model,
            (int)info.revision, info.cores, (unsigned long)info.features);
-    printf("BRINGUP PASS chip (expect model=12 ESP32-P4, cores=2)\n");
+    printf("BRINGUP PASS chip (expect model=18 ESP32-P4, cores=2)\n");
 }
 
 static void checkFlash() {
@@ -43,7 +43,7 @@ static void checkFlash() {
     }
     printf("BRINGUP flash: size=%lu MB\n", (unsigned long)(size / (1024u * 1024u)));
     if (size == 16u * 1024u * 1024u) {
-        printf("BRINGUP PASS flash (16 MB Boya answered at QIO 80 MHz)\n");
+        printf("BRINGUP PASS flash (16 MB flash answered at 80 MHz)\n");
     } else {
         printf("BRINGUP FAIL flash size is %lu MB, expected 16\n", (unsigned long)(size / (1024u * 1024u)));
     }
