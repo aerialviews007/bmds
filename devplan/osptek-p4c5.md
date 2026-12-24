@@ -29,9 +29,15 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
    sdkconfig.defaults), Kconfig entry, release prefix, empty `BMDS_COPROCESSOR`, docs. Console
    only: the DSI panels are layer 4. Checks: recovery + main compile clean, host unit tests,
    and the main image booting to the console/Loader stage in the emulator.
-   **Gate: the owner bench-flashing this image and reaching the shell.**
-3. **Power-up + storage + network bring-up**: boot log closes the chip facts against esp-gbx;
-   SD mount at 4-bit; Wi-Fi on the C5 (esp-hosted 2.x: CLK 18, CMD 19, D0-3 14-17, reset 54).
+   **Gate: the owner bench-flashing this image and the boot log reaching Loader/healthy.**
+   (The interactive shell waits on layer 3's UART console — the UsbSerialConsole stage
+   cannot bind the CH343P.)
+3. **Console + power-up + storage + network bring-up**: a BMDS `Console` over the J7
+   UART0/CH343P path (bmds_console has only UsbSerial/Pty/Screen/Null today — the native
+   USB-Serial/JTAG pads, GPIO24/25 `USB1P1_*`, reach only header J2 on this carrier, so the
+   UsbSerialConsole stage fails here by design; verify: V1.5 sheet U9/CH343P + J2 pin rows)
+   so the shell runs on this board; boot log closes the chip facts against esp-gbx; SD mount
+   at 4-bit; Wi-Fi on the C5 (esp-hosted 2.x: CLK 18, CMD 19, D0-3 14-17, reset 54).
 4. **Display**: the 4.3" ST7102 kit on J6 first (2 lanes 820 Mbps, software reset, backlight +
    touch-INT jumpers to GPIO23/22), then the RPi 7" (TC358762 bridge + MCU sequencer, FT5x06
    polled). Touch ST712x at 0x55; identify what answers at `0x28` on i2c0.
