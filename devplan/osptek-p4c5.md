@@ -56,7 +56,8 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      --hosted-reset-gpio handle) and `5861198` (last CMD53 chunk padded to a whole 512-byte
      block, as esp-hosted's own host does; the byte-mode tail arrived one byte short and
      every RPC timed out at transport_init). `update coprocessor` offers 3.1.0 but 2.12.9
-     is the working contract.
+     is the working contract. Full-chain proof on the clean run: DHCP 10.0.2.2/24,
+     `ntp: synced to pool.ntp.org` (real time stepped), mDNS answers.
    - **Display = the Raspberry Pi 7" Touch Display** (800x480) on the carrier's rear 15P
      DSI connector (the RPi-compatible FPC): TC358762 bridge + the panel's ATTINY88 power
      sequencer at 0x45 (BMDS `DsiPanelModel.bridge` + `sequencerUp/Down`, already generic),
@@ -93,6 +94,14 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      issue #104 (no host-mode OTG device-side model); bench gate.
    - **Audio**: ES8311 (0x18 on i2c0) through the NS4150B auto-direction line (STD 53
      gating); gate `audio test` out of the speaker jack.
+     *Emulator-green 2026-12-24*: `--i2c-dev 0:0x18,reg=0xfd=0x83,reg=0xfe=0x11,
+     reg=0xff=0x10` + `--i2s-wav f.wav` on the P4 instance: codec reports id 0x8311
+     (read-back `audio reg 0xfd` -> 0x83), `dsp0 running at 48000 Hz`, 603 DMA periods
+     0 late, and the WAV holds the `audio tone 440 3` as exactly 440 Hz on the L channel
+     (32-bit slots, 48k stereo; header only finalized when the instance exits).
+     No USB-crash workaround needed if built with a portCount=0 emulator variant —
+     see build-emu-usb0 notes; NEVER hex-patch the merged image (breaks the app CRC ->
+     bootloader drops to a recovery boot loop).
 5. **Update path + docs close-out**: `build update` package, recovery round-trip, every
    **(unconfirmed)** closed or honestly marked.
 
