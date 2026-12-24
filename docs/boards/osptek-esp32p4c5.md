@@ -60,7 +60,7 @@ on real hardware here.** J6's exact pin order vs the Pi-standard FPC is not docu
 show an FT5406 on the LCD flex; post-2017 revisions a closer FT5426/FT5316 cousin — the earlier
 "Atmel maXTouch" lore confused the ATTINY88 MCU for the touch chip). It is polled (the connector
 carries no interrupt) and answers only once the MCU's sequence has released its reset — the
-planned with the display phase.
+display phase wires it (six-byte points at 0x03, `BoardTouchChip::Ft5x06`).
 
 - Fitted panel (probe: ST7123 firmware version at `0x55` → value 3): **YDP430BT009-V1**, 4.3",
   480×800 portrait, ST7102 display driver + ST7123 touch, through OSPTek's 4.3" adapter board

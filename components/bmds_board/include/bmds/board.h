@@ -169,6 +169,9 @@ enum class BoardPanel : uint8_t {
         Ili9881c, ///< Ilitek ILI9881C, 720×1280.
         St7123,   ///< Sitronix ST7123 (touch built in), 720×1280.
         St7121,   ///< Sitronix ST7121 (touch built in), 720×1280.
+        St7102,   ///< Sitronix ST7102, 480×800 (the OSPTek 4.3" module's; its touch is a separate ST7123).
+        Tc358762, ///< Toshiba TC358762 DSI-to-DPI bridge, 800×480 (the Raspberry Pi 7" display's; powered
+                  ///<  and backlit by its sequencer MCU, configured by generic writes rather than DCS).
 };
 
 /** @brief How a board tells which of its panels is fitted, before the DSI link is up. */
@@ -189,6 +192,9 @@ struct BoardPanelProbe {
 struct BoardPanelChoice {
                 BoardPanel      panel = BoardPanel::St7121; ///< The panel.
                 BoardPanelProbe probe = {};                 ///< How to tell it is this one.
+                uint8_t         lanes = 0;                  ///< The link's DSI lanes for it (0: the board's).
+                uint16_t        laneMbps = 0;               ///< The lanes' rate for it (0: computed).
+                bool            continuousClock = false; ///< Keep the clock lane in high speed (a bridge's pixel clock).
 };
 
 /** @brief Display output. */
@@ -228,6 +234,8 @@ struct BoardKeyboard {
 enum class BoardTouchChip : uint8_t {
         None,   ///< No touch screen.
         St712x, ///< Sitronix ST7121/ST7123 (TDDI: the panel's own), 16-bit registers, ten points.
+        Ft5x06, ///< FocalTech FT5x06 family (the Raspberry Pi 7" display's FT5406, clones' too):
+                ///< six-byte points at 0x03, no interrupt line on the connector: it is polled.
 };
 
 /** @brief A touch screen over the display (devplan/tab5.md step 9): its controller on a bus. */
@@ -468,6 +476,8 @@ struct Board {
                 uint8_t           jpegCodecs = 0;        ///< JPEG codec blocks (`devplan/images.md` §3c): `jpeg0`...
                 BoardKeyboard              keyboard = {};         ///< A keyboard on a bus (attachable), if any.
                 BoardTouch                 touch = {};            ///< A touch screen, if any.
+                Span<const BoardTouch>     touchChoices = {};     ///< Others to probe for after it (a board that
+                                                                  ///<  takes different displays: each has its own).
                 BoardWifi                  wifi = {};             ///< A Wi-Fi coprocessor, if any.
                 BoardPower                 power = {};            ///< Its battery and power lines, if any.
                 BoardRtc                   rtc = {};              ///< A battery-backed clock, if any.

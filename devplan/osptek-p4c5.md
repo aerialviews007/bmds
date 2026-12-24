@@ -38,7 +38,12 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
    help/stats/Ctrl-C round-trip over the serial. Release `bmds-base-osptek-p4c5-v2`.)
 3. **Console + boot-log facts**: console DONE (see 2 for the UART-console wiring). Boot log
    closes the chip facts against esp-gbx. (SD and Wi-Fi moved into the layer-4 driver set.)
-4. **BMDS drivers** (branch `port/osptek-p4c5-bmds-drivers`, owner's scope 2026-12-24):
+4. **BMDS drivers** (branch `port/osptek-p4c5-bmds-drivers`, owner's scope 2026-12-24:
+   "SD/MMC, USB host + HID, DSI/HDMI, audio", Wi-Fi via the built-in C5, display = the
+   RPi 7" on the carrier's RPi-compatible connector):
+   *(HDMI note: the carrier has no HDMI connector — the V1.5 sheet has none. Upstream's HDMI
+   path is the LT8912B on other boards (devplan/display.md); on this board the display scope
+   resolves to the DSI path below.)*
    - **Wi-Fi through the module's built-in C5**: BMDS speaks esp-hosted itself
      (`bmds_net/wifidevice.cpp`, not the esp_hosted host lib); SDIO pins CLK18 CMD19
      D0-3 14-17, reset GPIO54, slave preflashed 2.12.9. Gate: `wifi` joins an SSID,
@@ -52,6 +57,12 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      cross-checking. Emulator: needs the qemu-src-bmds-p4 fork's DSI model (not built yet).
      Gate: `display start` shows the desktop; `display compare` checks pixels; touch moves
      the pointer.
+     *Landed 2026-12-24*: the models/bridge/touch code transplanted from the
+     `board/osptek-esp32p4c5` lineage (`d926e25` TC358762 bridge + panel + link overrides,
+     `2bc37fd` polled FT5x06 + `touchChoices`, `588c16a` six-byte point fix); boarddef gains
+     `.display` (probe order: RPi 7" first at `0x45`, ST7102 second), `.touch` +
+     `.touchChoices`, pins 22/23 claimed as Device. Gates stay open: emulator DSI model not
+     built; bench run is the gate.
    - **SD/MMC**: 4-bit mount at boot (boarddef `.sdCard` set); gate `mount /sd0/p0 /data`,
      `cfg` leads there.
    - **USB host + HID**: USB-A ports (boarddef `.usbHost`): enumeration, a stick as

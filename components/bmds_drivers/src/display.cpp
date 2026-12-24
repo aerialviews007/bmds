@@ -506,14 +506,18 @@ Error Display::start(const VideoTiming &mode, Surface::Buffering buffering, uint
         const BoardDisplay &d = board().display;
         Scanout::Config     c;
         c.timing = timing;
-        c.lanes = d.dsiLanes;
+        // A chosen panel may want the link its own way: its lane count and rate, and the clock
+        // lane kept in high speed (a bridge chip derives the pixel clock from that lane).
+        const BoardPanelChoice *choice = panel() != nullptr ? panel()->choice() : nullptr;
+        c.lanes = choice != nullptr && choice->lanes != 0 ? choice->lanes : d.dsiLanes;
         c.phyLdo = d.phyLdo;
         c.phyLdoMv = d.phyLdoMv;
         c.onRestart = onLinkRestart;
         c.onRestartArg = this;
         c.onDark = onDark;
         c.onLinkUp = onLinkUp;
-        c.laneMbps = laneMbps;
+        c.laneMbps = laneMbps != 0 ? laneMbps : (choice != nullptr ? choice->laneMbps : 0);
+        c.continuousClock = choice != nullptr && choice->continuousClock;
         _timing = timing;
         // A panel turned (display/rotation): surface 0 is the picture as seen, scanned turned.
         const Surface::Turn turn = fixed != nullptr ? rotation() : Surface::Turn::None;

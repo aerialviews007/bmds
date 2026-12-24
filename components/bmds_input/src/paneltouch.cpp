@@ -38,6 +38,19 @@ namespace {
         constexpr size_t   PointBytes = 7;
         constexpr size_t   MaxPoints = 10;
 
+        // The FT5x06 family (the Raspberry Pi 7" display's FT5406): the points' count at 0x02,
+        // then six bytes a point from 0x03: x high (its top two bits an event flag — 0 down,
+        // 1 up, 2 contact, 3 reserved — its low nibble x's top), x low, y high (its top four
+        // bits the touch id, its low nibble y's top), y low, then weight and area. That is
+        // the datasheet's map, FocalTech's own driver's, and Linux's edt-ft5x06 for this
+        // display's. Its reports come continuously: with no interrupt line on the connector,
+        // it is polled.
+        constexpr uint8_t FtPointsReg = 0x02;
+        constexpr uint8_t FtReportStart = 0x03;
+        constexpr size_t  FtReportBytes = 6;
+        constexpr size_t  MaxFtPoints = 5; // held in one of its reports
+        constexpr uint32_t PollMs = 20;    // the Pi's own firmware polled at 60 fps; this is enough
+
         constexpr unsigned int BusTimeoutMs = 50;
         constexpr uint32_t     BusHz = 400'000;
         constexpr unsigned int AttachTries = 6; // its firmware starting with the panel's
@@ -87,34 +100,38 @@ void PanelTouch::readStats(void *arg, Span<int64_t> v) {
 
 Error PanelTouch::init() {
         const BoardTouch &b = board().touch;
-        if (b.chip != BoardTouchChip::St712x || touch.isCreated()) return Error::Ok;
-        if (!b.interrupt.isGpio()) return Error::NotSupported; // its edges are what wake the driver
+        const bool known = b.chip == BoardTouchChip::St712x || b.chip == BoardTouchChip::Ft5x06;
+        if ((!known && board().touchChoices.size() == 0) || touch.isCreated()) return Error::Ok;
+        if (b.chip == BoardTouchChip::St712x && !b.interrupt.isGpio() && board().touchChoices.size() == 0)
+                return Error::NotSupported; // its edges are what wake the driver
         touch.create();
         PanelTouch &t = *touch;
-        const IoUse uses[] = {{Io::pad(b.interrupt.gpio), "touch interrupt"}};
-        IoResource  blocked = NoIoResource;
-        auto [claim, cerr] = Io::claim("touch", uses, 0, &blocked);
-        if (cerr.isError()) {
-                bmdsWarn("Touch: its interrupt line is taken: %s", cerr.desc());
-                return cerr;
+        if (b.interrupt.isGpio()) {
+                const IoUse uses[] = {{Io::pad(b.interrupt.gpio), "touch interrupt"}};
+                IoResource  blocked = NoIoResource;
+                auto [claim, cerr] = Io::claim("touch", uses, 0, &blocked);
+                if (cerr.isError()) {
+                        bmdsWarn("Touch: its interrupt line is taken: %s", cerr.desc());
+                        return cerr;
+                }
+                t._claim = std::move(claim);
+                // Pulsed as each report is ready: its leading edge wakes the task (the board's pull-up).
+                const auto    pin = static_cast<gpio_num_t>(b.interrupt.gpio);
+                gpio_config_t io = {};
+                const int     gpio = b.interrupt.gpio; // a GPIO (checked above); masked: a board without one's
+                io.pin_bit_mask = 1ull << (gpio & 63);
+                io.mode = GPIO_MODE_INPUT;
+                io.intr_type = b.interrupt.activeLow ? GPIO_INTR_NEGEDGE : GPIO_INTR_POSEDGE;
+                esp_err_t err = gpio_config(&io);
+                if (err == ESP_OK) {
+                        err = gpio_install_isr_service(0);
+                        if (err == ESP_ERR_INVALID_STATE) err = ESP_OK; // installed by another driver
+                }
+                if (err == ESP_OK) err = gpio_isr_handler_add(pin, lineIsr, &t);
+                if (err != ESP_OK) return Error::fromEspErr(err);
         }
-        t._claim = std::move(claim);
         t._stats.setName("touch", 0);
         (void)Stats::add(t._stats); // without them, it still works
-        // Pulsed as each report is ready: its leading edge wakes the task (the board's pull-up).
-        const auto    pin = static_cast<gpio_num_t>(b.interrupt.gpio);
-        gpio_config_t io = {};
-        const int     gpio = b.interrupt.gpio; // a GPIO (checked above); masked: a board without one's
-        io.pin_bit_mask = 1ull << (gpio & 63);
-        io.mode = GPIO_MODE_INPUT;
-        io.intr_type = b.interrupt.activeLow ? GPIO_INTR_NEGEDGE : GPIO_INTR_POSEDGE;
-        esp_err_t err = gpio_config(&io);
-        if (err == ESP_OK) {
-                err = gpio_install_isr_service(0);
-                if (err == ESP_ERR_INVALID_STATE) err = ESP_OK; // installed by another driver
-        }
-        if (err == ESP_OK) err = gpio_isr_handler_add(pin, lineIsr, &t);
-        if (err != ESP_OK) return Error::fromEspErr(err);
         Task::Config tc;
         tc.name = "touch";
         tc.stackBytes = 3072;
@@ -136,17 +153,20 @@ void PanelTouch::entry(void *arg) {
 // `HeldCheckMs` (a lift whose report went unseen).
 void PanelTouch::run() {
         if (attach().isError()) {
-                bmdsWarn("Touch: no controller answers at 0x%02x", unsigned(board().touch.address));
+                bmdsWarn("Touch: no controller answered its probes");
                 return;
         }
         Input::touchScreenAttached(true); // a tablet's (devplan/tablet-shell.md §4.1)
         for (;;) {
-                uint32_t wait = WaitForever;
+                // Polled controllers (no interrupt line) wake on their own; the rest only on edges,
+                // and while a finger is down, on the press's time.
+                uint32_t wait = _polled ? PollMs : WaitForever;
                 if (_gesture == Gesture::Down) {
                         const uint32_t held = nowMs() - _downMs;
-                        wait = held >= LongPressMs ? 1 : LongPressMs - held;
-                        if (wait > HeldCheckMs) wait = HeldCheckMs;
-                } else if (_gesture != Gesture::None) {
+                        uint32_t g = held >= LongPressMs ? 1u : LongPressMs - held;
+                        if (g > HeldCheckMs) g = HeldCheckMs;
+                        if (g < wait) wait = g;
+                } else if (_gesture != Gesture::None && HeldCheckMs < wait) {
                         wait = HeldCheckMs;
                 }
                 (void)_wake.acquire(wait);
@@ -184,7 +204,26 @@ void PanelTouch::run() {
 }
 
 Error PanelTouch::attach() {
-        const BoardTouch &b = board().touch;
+        // The board's own controller first, then its choices: which display is fitted is settled
+        // at the panel's attach, and each display brings a touch controller of its own.
+        auto attachFor = [&](const BoardTouch &b) -> Error {
+                switch (b.chip) {
+                case BoardTouchChip::St712x: return attachSt712x(b);
+                case BoardTouchChip::Ft5x06: return attachFt5x06(b);
+                default: return Error::NotSupported;
+                }
+        };
+        Error err = attachFor(board().touch);
+        if (err.isOk()) return Error::Ok;
+        for (const BoardTouch &choice : board().touchChoices) {
+                err = attachFor(choice);
+                if (err.isOk()) return Error::Ok;
+        }
+        return err;
+}
+
+Error PanelTouch::attachSt712x(const BoardTouch &b) {
+        if (!b.interrupt.isGpio()) return Error::NotSupported; // its edges are what wake the driver
         I2cBus           *bus = I2cBus::bus(b.i2c);
         if (bus == nullptr) return Error::NotExist;
         auto [device, derr] = bus->device(b.address, BusHz, BusTimeoutMs);
@@ -201,6 +240,8 @@ Error PanelTouch::attach() {
                 if (err.isOk()) break;
         }
         if (err.isError()) return err;
+        _chip = BoardTouchChip::St712x;
+        _polled = false;
         _maxX = uint16_t(range[0] << 8 | range[1]);
         _maxY = uint16_t(range[2] << 8 | range[3]);
         bmdsInfo("Touch: ST712x (firmware %u), %ux%u, %u points", unsigned(version), unsigned(_maxX), unsigned(_maxY),
@@ -208,8 +249,64 @@ Error PanelTouch::attach() {
         return Error::Ok;
 }
 
+// The FT5x06 family answers only once the display's own sequencer has let go of its reset, so
+// it retries as the ST712x's does. Its points are the panel's pixels: nothing to scale.
+Error PanelTouch::attachFt5x06(const BoardTouch &b) {
+        I2cBus *bus = I2cBus::bus(b.i2c);
+        if (bus == nullptr) return Error::NotExist;
+        auto [device, derr] = bus->device(b.address, BusHz, BusTimeoutMs);
+        if (derr.isError()) return derr;
+        Error err = Error::NotFound;
+        for (unsigned int i = 0; i < AttachTries; ++i) {
+                if (i != 0) Task::sleep(AttachRetryMs);
+                uint8_t n = 0;
+                err = device->writeRead(ByteSpan(&FtPointsReg, 1), WritableByteSpan(&n, 1), BusTimeoutMs);
+                if (err.isOk()) {
+                        _device = device;
+                        _chip = BoardTouchChip::Ft5x06;
+                        _polled = !b.interrupt.isGpio();
+                        _maxX = _maxY = 0; // no scaling: its coordinates are the panel's own
+                        bmdsInfo("Touch: FT5x06-class at 0x%02x on bus %u (%s)", unsigned(b.address),
+                                unsigned(b.i2c), _polled ? "polled" : "interrupt");
+                        return Error::Ok;
+                }
+        }
+        return err;
+}
+
 // The valid points of its report, on the desktop (@p count 0: no finger).
 Error PanelTouch::read(Point (&points)[MaxContacts], size_t &count) {
+        return _chip == BoardTouchChip::Ft5x06 ? readFt5x06(points, count) : readSt712x(points, count);
+}
+
+Error PanelTouch::readFt5x06(Point (&points)[MaxContacts], size_t &count) {
+        count = 0;
+        uint8_t n = 0;
+        Error   err = _device->writeRead(ByteSpan(&FtPointsReg, 1), WritableByteSpan(&n, 1), BusTimeoutMs);
+        if (err.isError()) return err;
+        n &= 0x0f;
+        if (n == 0) return Error::Ok;
+        if (n > MaxFtPoints) n = MaxFtPoints;
+        uint8_t       report[FtReportStart + MaxFtPoints * FtReportBytes];
+        const uint8_t start = 0;
+        err = _device->writeRead(ByteSpan(&start, 1), WritableByteSpan(report, sizeof(report)), BusTimeoutMs);
+        if (err.isError()) return err;
+        if ((report[2] & 0x0f) == 0) return Error::Ok; // gone by the time we got there
+        for (size_t i = 0; i < n && count < MaxContacts; ++i) {
+                const uint8_t *p = report + FtReportStart + i * FtReportBytes;
+                const uint8_t  flag = p[0] >> 6; // up and reserved points carry no position
+                if (flag == 1 || flag == 3) continue;
+                const uint32_t px = uint32_t(p[0] & 0x0f) << 8 | p[1];
+                const uint32_t py = uint32_t(p[2] & 0x0f) << 8 | p[3];
+                if (!toDesktop(px, py, points[count].x, points[count].y)) continue;
+                points[count].area = p[5];
+                points[count].pressure = p[4];
+                ++count;
+        }
+        return Error::Ok;
+}
+
+Error PanelTouch::readSt712x(Point (&points)[MaxContacts], size_t &count) {
         count = 0;
         const uint8_t sreg[] = {uint8_t(RegStatus >> 8), uint8_t(RegStatus)};
         uint8_t       status = 0;

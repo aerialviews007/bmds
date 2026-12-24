@@ -253,6 +253,15 @@ class Scanout {
                 Error dcsWrite(uint8_t command, ByteSpan params);
 
                 /**
+                 * @brief Sends @p payload as one generic long write (no DCS command byte: a bridge
+                 *        chip's own registers, its payload's first bytes its register). Only from
+                 *        `Config::onLinkUp`, like `dcsWrite()`.
+                 * @return `Ok`, `InvalidState` (not then), `Invalid` (empty or over 1 KB), or `Timeout`.
+                 * @blocking
+                 */
+                Error genericWriteLong(ByteSpan payload);
+
+                /**
                  * @brief Reads @p out's size in bytes back for DCS command @p command (the panel
                  *        turns the bus around). Only from `Config::onLinkUp`.
                  * @return The bytes read, or `InvalidState`, `Invalid` (over 64), `Timeout` (no answer).

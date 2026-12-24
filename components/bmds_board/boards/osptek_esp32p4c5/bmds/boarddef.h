@@ -55,10 +55,9 @@ namespace Detail {
                 {20, BoardPinUse::Free, "Front backlight boost EN (J3)",
                  "SY7200 U2's EN; 10k pull-up; only feeds J3"},
                 {21, BoardPinUse::Free, "Front touch interrupt (J3)", "via R6 0R"},
-                // The 4.3" adapter panel's TP_INT and LCD_BL jumper lines: claimed as Device
-                // when the display phase (devplan/osptek-p4c5.md) brings up the panel; Free here.
-                {22, BoardPinUse::Free, "Touch interrupt (jumper)", "the adapter panel's TP_INT, when jumpered here"},
-                {23, BoardPinUse::Free, "Backlight PWM (jumper)",
+                {22, BoardPinUse::Device, "Touch interrupt (jumper)",
+                 "the adapter panel's TP_INT, when jumpered here; optional"},
+                {23, BoardPinUse::Device, "Backlight PWM (jumper)",
                  "the adapter panel's LCD_BL, when jumpered here; SY7200's EN/PWM"},
                 {24, BoardPinUse::Fixed, "USB-Serial-JTAG D-", "header J2 only; no connector wired"},
                 {25, BoardPinUse::Fixed, "USB-Serial-JTAG D+", "header J2 only; no connector wired"},
@@ -105,6 +104,29 @@ namespace Detail {
                  .scl = 8,
                  .clockHz = 400'000,
                  .purpose = "on-board devices and the 15P connectors"},
+        };
+
+        // The panel on the rear 15-pin DSI connector, told by what answers on the bus: the
+        // Raspberry Pi 7" display's sequencer MCU at 0x45, or the ST7123 touch at 0x55 (the
+        // 4.3" YDP430BT009-V1 kit's; its ST7102 carries the display side). Nothing matching:
+        // no display. (The front 30P J3 panel family (YDP400BT001-V4, YDP395BT008-V1) has no
+        // published controller or init sequence: not portable yet.)
+        inline constexpr BoardPanelChoice Panels[] = {
+                // The RPi 7" 800x480 (the owner's display): a TC358762 on the display itself —
+                // one DSI lane, and its clock lane stays in high speed (the bridge derives its
+                // pixel clock from it). Its power, resets and backlight go through the MCU at
+                // 0x45, not the GPIO below. 5 V and GND come from the header jumpers
+                // (J4 pins 2/6), see the board doc.
+                {BoardPanel::Tc358762, {BoardPanelProbe::Kind::I2cAnswers, 0x45}, 1, 480, true},
+                {BoardPanel::St7102, {BoardPanelProbe::Kind::I2cReg16, 0x55, 0x0000, 3}},
+        };
+
+        // The other display's touch: the RPi 7" carries an FT5x06-family controller (an FT5406)
+        // at 0x38, on the same system bus. The connector carries no interrupt line and its reset
+        // is held until the display's own MCU is sequenced: it is polled, and only answers once
+        // the panel has started (docs/boards/osptek-esp32p4c5.md).
+        inline constexpr BoardTouch TouchChoices[] = {
+                {BoardTouchChip::Ft5x06, 0, 0x38, {}},
         };
 
         inline constexpr Board BoardDefinition = {
@@ -157,11 +179,31 @@ namespace Detail {
                                 .ioLdoMv = 3300,
                                 .uhs = false, // no 1.8 V switching on the carrier
                         },
-                // The rear 15P DSI connector is the display port; its panels (the 4.3" ST7102
-                // kit, the RPi 7") arrive with the display phase (devplan/osptek-p4c5.md): the
-                // BoardPanel models, the probe order and the backlight/touch jumpers all belong
-                // there. Console-only for now.
-                .display = {},
+                .display =
+                        {
+                                .link = BoardDisplayLink::Panel,
+                                .i2c = 0, // the touch controller that tells the panel
+                                .i2cAddr = 0,
+                                .dsiLanes = 2,
+                                .laneMbps = 820, // the vendor IDF6 bring-up's rate
+                                .phyLdo = 3,
+                                .phyLdoMv = 2500,
+                                // The 15P connector carries no reset line: the panel takes a
+                                // software reset, as the vendor bring-up does.
+                                .reset = {},
+                                .hasDdc = false,
+                                .panels = Panels,
+                                // The 4.3" adapter panel's backlight boost (its own SY7200) enables at
+                                // its J2's LCD_BL pin, which the carrier does not wire: it needs a
+                                // jumper to this header GPIO (docs/boards/osptek-esp32p4c5.md).
+                                // Without it the boost's 10k pull-up keeps the panel lit, undimmable.
+                                // (The RPi 7" is lit through its sequencer MCU instead.)
+                                .backlight = {.gpio = 23},
+                                .backlightHz = 25'000, // SY7200's EN/PWM range starts at 20 kHz
+                                .backlightPwm = 7,
+                                .backlightMin = 10, // unmeasured; refined on hardware
+                                .rotation = 0,      // landscape; the 4.3" glass is portrait (probe-check)
+                        },
                 .usbHost =
                         {
                                 .portCount = 1, // USB-A, on the HS OTG controller through U15
@@ -192,7 +234,17 @@ namespace Detail {
                 .pins = BoardPins,
                 .connectors = {}, // J2/J4's exact pin positions await the board's silkscreen
                 .jpegCodecs = 1,
-                .touch = {}, // the panel's touch controller arrives with the display phase
+                // The primary is the 4.3" kit's ST7123; its INT pin is not wired by the carrier
+                // either: like the backlight, it needs a jumper to GPIO22 (docs/boards/
+                // osptek-esp32p4c5.md); without it there is no touch on that panel.
+                .touch =
+                        {
+                                .chip = BoardTouchChip::St712x,
+                                .i2c = 0,
+                                .address = 0x55,
+                                .interrupt = {.gpio = 22, .activeLow = true},
+                        },
+                .touchChoices = TouchChoices, // the RPi 7"'s polled FT5x06, probed when it is fitted
                 // The ESP32-C5 (esp-hosted slave, v2.12.9 preflashed at 0x0) on SDMMC slot 1,
                 // 4-bit at 40 MHz. Its SDIO lines are inside the core board on the P4's
                 // GPIO14-19 (CLK 18, CMD 19): no carrier pad, no carrier schematic. esp-gbx's

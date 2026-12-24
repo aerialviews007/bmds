@@ -147,6 +147,120 @@ namespace {
                 0x03, 0xff, 3,    0x60, 0x71, 0x21, 0x00, 0,    0x11, Pause, 10,   0,    0x29, 1,    0x35, 0x00,
         };
 
+        // The ST7102 of OSPTek's 4.3" 480x800 module (YDP430BT009-V1, on the carrier's 15-pin
+        // DSI connector through their adapter board). The stream is the vendor IDF 6.1 bring-up's
+        // (osptek/display-tft-4.3inch-480x800's older tft-4.3-480x800-mipi-st7102 name; MIT; the
+        // sequence byte-identical with esp-gbx's stored copy, the panel house's GX09C file sans
+        // its trailing TE-on 35h — TE is not wired. The repository as it stands today carries a
+        // different glass lot's `vendor_specific_init_default`: not this stream), preceded by
+        // its driver's order: software reset (the 15-pin connector carries no reset line),
+        // page-select F0h 00, MADCTL 00 and COLMOD 77 (RGB888: the DSI bridge converts the
+        // RGB565 frame buffer). The 11h/600ms and 29h/120ms pauses are the vendor's.
+        constexpr uint8_t St7102Init[] = {
+                0,    0x01, Pause, 12,   1,    0xf0,  0x00, 1,    0x36, 0x00,  1,    0x3a, 0x77, 3,    0x99, 0x71, 0x02,
+                0xa2, 3,    0x99,  0x71, 0x02, 0xa3,  3,    0x99, 0x71, 0x02,  0xa4, 7,    0xb0, 0x22, 0x57, 0x1e, 0x61,
+                0x2f, 0x57, 0x61,  2,    0xb7, 0x64,  0x64, 2,    0xbf, 0xb4,  0xb4, 37,   0xc8, 0x00, 0x00, 0x13, 0x24,
+                0x44, 0x00, 0x74,  0x03, 0xb8, 0x04,  0x11, 0x16, 0x08, 0x86,  0x04, 0x21, 0xd3, 0x02, 0x10, 0x0f, 0x22,
+                0x4d, 0x0e, 0x90,  0x09, 0x32, 0xf0,  0x0b, 0x40, 0x0e, 0xf3,  0x7d, 0x0e, 0xa9, 0xbf, 0x03, 0xc4, 37,
+                0xc9, 0x00, 0x00,  0x13, 0x24, 0x44,  0x00, 0x74, 0x03, 0xb8,  0x04, 0x11, 0x16, 0x08, 0x86, 0x04, 0x21,
+                0xd3, 0x02, 0x10,  0x0f, 0x22, 0x4d,  0x0e, 0x90, 0x09, 0x32,  0xf0, 0x0b, 0x40, 0x0e, 0xf3, 0x7d, 0x0e,
+                0xa9, 0xbf, 0x03,  0xc4, 6,    0xd7,  0x10, 0x0c, 0x36, 0x19,  0x90, 0x90, 32,   0xa3, 0x51, 0x03, 0x80,
+                0xcf, 0x44, 0x00,  0x00, 0x00, 0x00,  0x04, 0x78, 0x78, 0x00,  0x1a, 0x00, 0x45, 0x05, 0x00, 0x00, 0x00,
+                0x00, 0x46, 0x00,  0x00, 0x02, 0x20,  0x52, 0x00, 0x05, 0x00,  0x00, 0xff, 44,   0xa6, 0x02, 0x00, 0x24,
+                0x55, 0x35, 0x00,  0x38, 0x00, 0x78,  0x78, 0x00, 0x24, 0x55,  0x36, 0x00, 0x37, 0x00, 0x78, 0x78, 0x02,
+                0xac, 0x51, 0x3a,  0x00, 0x00, 0x00,  0x78, 0x78, 0x03, 0xac,  0x21, 0x00, 0x04, 0x00, 0x00, 0x78, 0x78,
+                0x3e, 0x00, 0x06,  0x00, 0x00, 0x00,  0x00, 48,   0xa7, 0x19,  0x19, 0x00, 0x64, 0x40, 0x07, 0x16, 0x40,
+                0x00, 0x04, 0x03,  0x78, 0x78, 0x00,  0x64, 0x40, 0x25, 0x34,  0x00, 0x00, 0x02, 0x01, 0x78, 0x78, 0x00,
+                0x64, 0x40, 0x4b,  0x5a, 0x00, 0x00,  0x02, 0x01, 0x78, 0x78,  0x00, 0x24, 0x40, 0x69, 0x78, 0x00, 0x00,
+                0x00, 0x00, 0x78,  0x78, 0x00, 0x44,  37,   0xac, 0x08, 0x0a,  0x11, 0x00, 0x13, 0x03, 0x1b, 0x18, 0x06,
+                0x1a, 0x19, 0x1b,  0x1b, 0x1b, 0x18,  0x1b, 0x09, 0x0b, 0x10,  0x02, 0x12, 0x01, 0x1b, 0x18, 0x06, 0x1a,
+                0x19, 0x1b, 0x1b,  0x1b, 0x18, 0x1b,  0xff, 0x67, 0xff, 0x67,  0x00, 7,    0xad, 0xcc, 0x40, 0x46, 0x11,
+                0x04, 0x78, 0x78,  14,   0xe8, 0x30,  0x07, 0x00, 0x94, 0x94,  0x9c, 0x00, 0xe2, 0x04, 0x00, 0x00, 0x00,
+                0x00, 0xef, 33,    0xe7, 0x8b, 0x3c,  0x00, 0x0c, 0xf0, 0x5d,  0x00, 0x5d, 0x00, 0x5d, 0x00, 0x5d, 0x00,
+                0xff, 0x00, 0x08,  0x7b, 0x00, 0x00,  0xc8, 0x6a, 0x5a, 0x08,  0x1a, 0x3c, 0x00, 0x81, 0x01, 0xcc, 0x01,
+                0x7f, 0xf0, 0x22,  0,    0x11, Pause, 60,   0,    0x29, Pause, 12,
+        };
+
+        // Its timing: esp-gbx's bring-up of this panel on this board — 40 MHz (PLL_F240M's sixth,
+        // no rounding for the bridge to compensate), ~59.73 Hz, the vendor's 2/40/40 horizontal
+        // and 2/10 vertical porches with its vFront to land the rate.
+        constexpr VideoTiming st7102Timing() {
+                VideoTiming t;
+                t.pixelKhz = 40'000;
+                t.hActive = 480;
+                t.hSync = 2;
+                t.hBack = 40;
+                t.hFront = 40;
+                t.vActive = 800;
+                t.vSync = 2;
+                t.vBack = 10;
+                t.vFront = 365;
+                return t;
+        }
+
+        // The Raspberry Pi 7" display's on-board sequencer MCU's registers (the clones emulate
+        // the same interface): power and reset ports and the backlight. PORTA/B/C are write-only
+        // — nothing to poll, just the sequence and its delays.
+        constexpr uint8_t McuRegId = 0x80, McuPortA = 0x81, McuPortB = 0x82, McuPortC = 0x83, McuPwm = 0x86,
+                          McuAddrH = 0x8c, McuAddrL = 0x8d, McuDataH = 0x90, McuDataL = 0x91;
+        constexpr uint8_t PaLcdLr = 1 << 2, PbLcdVccN = 1 << 1, PbLcdMain = 1 << 7, PcLedEn = 1 << 0, PcRstTpN = 1 << 1,
+                          PcRstLcdN = 1 << 2, PcRstBridgeN = 1 << 3;
+
+        constexpr SequencerWrite Rpi7PowerUp[] = {
+                {McuPortC, 0, 10},         // bridge, LCD and touch held in reset
+                {McuPortA, PaLcdLr, 10},   // the panel's orientation line
+                {McuPortB, PbLcdMain, 10}, // main regulator, then panel power
+                {McuPortC, PcLedEn, 80},
+                {McuPortC, PcLedEn | PcRstTpN | PcRstLcdN | PcRstBridgeN, 8}, // and let the resets go
+                // On the way out of reset the MCU pokes its back-channel to the bridge: zero into
+                // its register 0x047c.
+                {McuAddrH, 0x04, 8},
+                {McuAddrL, 0x7c, 8},
+                {McuDataH, 0x00, 8},
+                {McuDataL, 0x00, 100},
+        };
+        constexpr SequencerWrite Rpi7PowerDown[] = {
+                {McuPwm, 0, 10},
+                {McuPortA, 0, 10},
+                {McuPortB, PbLcdVccN, 10},
+                {McuPortC, 0, 30},
+        };
+
+        // The TC358762, one lane on, the legacy set-up: the bridge's own timing generator does
+        // the DPI side (the newer path that also programs its LCD_* timing registers colours the
+        // clones wrong). Its registers go over the link as generic long writes.
+        constexpr BridgeWrite Rpi7Bridge[] = {
+                {0x0210, 0x03, 0}, // the clock lane and data lane 0 enabled
+                {0x0164, 0x05, 0}, // D0/D1 start-after-packet counts
+                {0x0168, 0x05, 0},
+                {0x0144, 0x00, 0}, // and their auto-flush timers off
+                {0x0148, 0x00, 0},
+                {0x0114, 0x03, 0}, // the LP transmit time
+                {0x0450, 0x00, 0},
+                {0x0420, 0x00100150, 0}, // LCDCTRL: VSDELAY, RGB888, one bit as shipped, timing generator
+                {0x0464, 0x040f, 100},   // the PLL on and escape clock: 100 ms to lock
+                {0x0104, 0x01, 0},       // the PPI on
+                {0x0204, 0x01, 100},     // the DSI side on
+        };
+
+        // The 7" glass: 800x480 landscape, the porches its Linux driver's, 20 MHz, ~45 Hz: the
+        // values the ESP32-P4 ports that work settled on (with the clock lane kept in high
+        // speed, which the board's choice asks for: the bridge takes its pixel clock from it).
+        constexpr VideoTiming rpi7Timing() {
+                VideoTiming t;
+                t.pixelKhz = 20'000;
+                t.hActive = 800;
+                t.hSync = 2;
+                t.hBack = 46;
+                t.hFront = 23;
+                t.vActive = 480;
+                t.vSync = 2;
+                t.vBack = 21;
+                t.vFront = 7;
+                return t;
+        }
+
+
         // The timings: 80 MHz from the 240 MHz PLL (M5Stack's: 70 for the ST712x in esp-bsp, 80 in
         // its later drivers and M5GFX), the porches the vendors'. Portrait, as the glass is.
         constexpr VideoTiming timing(uint16_t hSync, uint16_t hBack, uint16_t hFront, uint16_t vSync, uint16_t vBack,
@@ -172,8 +286,29 @@ namespace {
                 // ST7121 at 80 MHz, 64.6 Hz. Tried 60 MHz (48.5 Hz, a quarter less PSRAM for the scan,
                 // against tab5.md step 18's underruns): the panel flickered (2026-11-24).
                 {"ST7121", timing(2, 40, 40, 20, 24, 220), St7121Init, sizeof(St7121Init), 5, true, 62, 111},
+                // The ST7102 480x800 at 40 MHz, ~59.7 Hz: not yet seen working here (bring-up
+                // plan devplan/osptek-p4c5.md), but the stream and timing are a live board's.
+                {"ST7102", st7102Timing(), St7102Init, sizeof(St7102Init), 0, false, 56, 94},
+                // The Raspberry Pi 7" touchscreen (and its clones): not a DCS panel but a TC358762
+                // bridge on an MCU-sequenced display. Not a DCS stream: `bridge` and `sequencerUp`
+                // set it up instead, and its backlight is the MCU's, not a PWM. ~110 ppi.
+                {
+                        .name = "TC358762",
+                        .timing = rpi7Timing(),
+                        .widthMm = 154,
+                        .heightMm = 86,
+                        .sequencerUp = Rpi7PowerUp,
+                        .sequencerUps = sizeof(Rpi7PowerUp) / sizeof(Rpi7PowerUp[0]),
+                        .sequencerDown = Rpi7PowerDown,
+                        .sequencerDowns = sizeof(Rpi7PowerDown) / sizeof(Rpi7PowerDown[0]),
+                        .sequencerAddress = 0x45,
+                        .sequencerBrightnessReg = McuPwm,
+                        .bridge = Rpi7Bridge,
+                        .bridgeWrites = sizeof(Rpi7Bridge) / sizeof(Rpi7Bridge[0]),
+                        .softResetBefore = false,
+                },
         };
-        static_assert(sizeof(Models) / sizeof(Models[0]) == size_t(BoardPanel::St7121) + 1, "a model a panel");
+        static_assert(sizeof(Models) / sizeof(Models[0]) == size_t(BoardPanel::Tc358762) + 1, "a model a panel");
 
         constexpr unsigned int ProbeTimeoutMs = 50;
         constexpr unsigned int ProbeRounds = 10;  // tried this many times, ProbeRetryMs apart:
@@ -274,9 +409,28 @@ Error DsiPanel::attach() {
                 }
         }
         if (found != nullptr) {
+                _choice = found;
                 _model = &DsiPanelModel::of(found->panel);
                 bmdsInfo("Display: %s panel, %ux%u%s", _model->name, unsigned(_model->timing.hActive),
                          unsigned(_model->timing.vActive), _model->tested ? "" : " (untested: its vendor's setup)");
+                if (_model->sequencerAddress != 0) {
+                        // The sequencer's firmware revision, for the logs (0xde and 0xc3 are the
+                        // two firmwares; clones answer their own). Not a gate: the MCU bit-bangs
+                        // its I2C and may refuse the combined transaction; the two-byte writes
+                        // below are separate and do the real work.
+                        I2cDevice  *mcu = nullptr;
+                        const Error serr = sequencerDevice(mcu);
+                        if (!serr.isOk())
+                                bmdsWarn("Display: the panel's sequencer at 0x%02x: %s", _model->sequencerAddress,
+                                         serr.desc());
+                        else {
+                                auto [id, ierr] = mcu->readRegister(McuRegId, ProbeTimeoutMs);
+                                if (ierr.isError())
+                                        bmdsWarn("Display: the sequencer's REG_ID: no answer");
+                                else
+                                        bmdsInfo("Display: sequencer firmware 0x%02x", unsigned(id));
+                        }
+                }
                 if (!brightnessWatcher.isCreated()) {
                         brightnessWatcher.create();
                         const Error werr = brightnessWatcher->start(StringView(bmdsConf_displayBrightness.key),
@@ -301,8 +455,23 @@ Error DsiPanel::prepare(const VideoTiming &timing, uint8_t lanes) {
 Error DsiPanel::linkUp(Scanout &scanout, bool rebuilt) {
         if (_model == nullptr) return Error::InvalidState;
         if (rebuilt && _set) return Error::Ok; // the panel kept its setup through the link's rebuild
-        Error err = send(scanout, SoftReset, sizeof(SoftReset), 0);
-        if (err.isOk()) err = send(scanout, _model->init, _model->initBytes, _model->gapMs);
+        Error err = Error::Ok;
+        if (_model->sequencerUp != nullptr) {
+                // A bridge panel: its MCU brings the power and lets the resets go, then the
+                // bridge's registers go over the link, each a generic long write (its 16-bit
+                // register then its 32-bit value, little end first — no DCS command).
+                err = runSequencer(_model->sequencerUp, _model->sequencerUps);
+                for (size_t i = 0; err.isOk() && i < _model->bridgeWrites; ++i) {
+                        const BridgeWrite &w = _model->bridge[i];
+                        const uint8_t      msg[] = {uint8_t(w.reg),      uint8_t(w.reg >> 8),  uint8_t(w.val),
+                                                    uint8_t(w.val >> 8), uint8_t(w.val >> 16), uint8_t(w.val >> 24)};
+                        err = scanout.genericWriteLong(ByteSpan(msg, sizeof(msg)));
+                        if (w.delayMs != 0) Task::sleep(w.delayMs);
+                }
+        } else {
+                if (_model->softResetBefore) err = send(scanout, SoftReset, sizeof(SoftReset), 0);
+                if (err.isOk()) err = send(scanout, _model->init, _model->initBytes, _model->gapMs);
+        }
         _set = err.isOk();
         return err;
 }
@@ -318,6 +487,8 @@ Error DsiPanel::setOutput(bool on) {
 
 void DsiPanel::stopped() {
         (void)light(false);
+        if (_model != nullptr && _model->sequencerDown != nullptr)
+                (void)runSequencer(_model->sequencerDown, _model->sequencerDowns); // its MCU's power-off
         if (_pwm) SystemPwm::stop(board().display.backlightPwm);
         _pwm = false;
         _set = false;
@@ -325,11 +496,12 @@ void DsiPanel::stopped() {
 }
 
 // The backlight: PWM at display/brightness on the board's channel, or the line alone (no PWM on
-// this board, or the channel not to be had: full on).
+// this board, or the channel not to be had: full on). A bridge panel's is its sequencer's.
 Error DsiPanel::light(bool on) {
+        _lit = on;
+        if (_model != nullptr && _model->sequencerBrightnessReg != 0) return sequenced(on);
         const BoardDisplay &d = board().display;
         if (!d.backlight.isValid()) return Error::Ok;
-        _lit = on;
         if (backlightHz() != 0) {
                 const uint16_t duty = on ? backlightPermille() : 0;
                 if (_pwm) return SystemPwm::setDuty(d.backlightPwm, duty);
@@ -345,8 +517,50 @@ Error DsiPanel::light(bool on) {
 }
 
 void DsiPanel::applyBrightness() {
-        if (_lit && _pwm) (void)SystemPwm::setDuty(board().display.backlightPwm, backlightPermille());
+        if (_lit && _pwm)
+                (void)SystemPwm::setDuty(board().display.backlightPwm, backlightPermille());
+        else if (_lit && _model != nullptr && _model->sequencerBrightnessReg != 0)
+                (void)sequenced(true);
         return;
+}
+
+// A bridge panel's backlight: the sequencer MCU's 8-bit register, at the same percent-to-light
+// curve the PWM path uses (its per mille, scaled).
+Error DsiPanel::sequenced(bool on) {
+        if (_model == nullptr || _model->sequencerBrightnessReg == 0) return Error::InvalidState;
+        I2cDevice *mcu = nullptr;
+        Error      err = sequencerDevice(mcu);
+        if (err.isError()) return err;
+        const uint16_t share = on ? backlightPermille() : 0;
+        return mcu->writeRegister(_model->sequencerBrightnessReg, uint8_t(uint32_t(share) * 255 / 1000), 100);
+}
+
+// The panel's sequencer MCU, once: asked of the display's bus at a slow clock (it bit-bangs
+// its own I2C and wants separate transactions, so `write()` and `read()` never `writeRead()`).
+Error DsiPanel::sequencerDevice(I2cDevice *&device) {
+        if (_sequencer != nullptr) {
+                device = _sequencer;
+                return Error::Ok;
+        }
+        if (_model == nullptr || _model->sequencerAddress == 0) return Error::InvalidState;
+        auto [dev, err] = _bus.device(_model->sequencerAddress, 100'000, ProbeTimeoutMs);
+        if (err.isError()) return err;
+        _sequencer = dev;
+        device = dev;
+        return Error::Ok;
+}
+
+// One of a bridge model's sequencer programs: two-byte writes with their delays.
+Error DsiPanel::runSequencer(const SequencerWrite *writes, size_t count) {
+        I2cDevice *mcu = nullptr;
+        Error      err = sequencerDevice(mcu);
+        if (err.isError()) return err;
+        for (size_t i = 0; i < count; ++i) {
+                const Error werr = mcu->writeRegister(writes[i].reg, writes[i].val, 100);
+                if (werr.isError()) return werr;
+                if (writes[i].delayMs != 0) Task::sleep(writes[i].delayMs);
+        }
+        return Error::Ok;
 }
 
 uint32_t DsiPanel::backlightHz() const {
@@ -367,6 +581,7 @@ Error DsiPanel::setDimmed(bool dimmed) {
         if (_dimmed == dimmed) return Error::Ok;
         _dimmed = dimmed;
         if (_lit && _pwm) return SystemPwm::setDuty(board().display.backlightPwm, backlightPermille());
+        if (_lit && _model != nullptr && _model->sequencerBrightnessReg != 0) return sequenced(true);
         return backlightHz() != 0 ? Error::Ok : Error::NotSupported; // on or off only: nothing to dim
 }
 

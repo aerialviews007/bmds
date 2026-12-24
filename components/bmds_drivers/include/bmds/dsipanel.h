@@ -19,6 +19,7 @@
 BMDS_NAMESPACE_BEGIN
 
 class I2cBus;
+class I2cDevice;
 
 /**
  * @brief A MIPI-DSI panel model: its timing and the commands that set it up
@@ -28,6 +29,29 @@ class I2cBus;
  * parameters`, sent as DCS writes in low power before the video starts;
  * `count` = `Pause` is instead a pause of the next byte × 10 ms.
  */
+/**
+ * @brief One write to a panel-side sequencer MCU (the Raspberry Pi display's
+ *        ATTINY: reset and power ports, the backlight's register). Registers
+ *        are its own; PORTA/B/C are write-only, so these go in order with
+ *        their delays and nothing is read back.
+ */
+struct SequencerWrite {
+                uint8_t  reg = 0;     ///< The MCU's register.
+                uint8_t  val = 0;     ///< Its value.
+                uint16_t delayMs = 0; ///< A pause after the write.
+};
+
+/**
+ * @brief One write to a bridge chip's register through the DSI link (a generic
+ *        long write: the TC358762's 16-bit register then its 32-bit value,
+ *        rather than a panel's DCS command).
+ */
+struct BridgeWrite {
+                uint16_t reg = 0;     ///< The bridge's register.
+                uint32_t val = 0;     ///< Its value.
+                uint16_t delayMs = 0; ///< A pause after the write.
+};
+
 struct DsiPanelModel {
                 /** @brief `count` meaning a pause (no command has 255 parameters). */
                 static constexpr uint8_t Pause = 0xff;
@@ -40,6 +64,18 @@ struct DsiPanelModel {
                 bool           tested = false; ///< Seen working on a board.
                 uint16_t       widthMm = 0;    ///< Its active area's width, as `timing` stands (0: unknown).
                 uint16_t       heightMm = 0;   ///< And height: with the pixels, the density (`devplan/uiscale.md`).
+
+                // A bridge panel rather than a DCS one (the TC358762): its registers go as generic
+                // long writes, and an MCU on the I2C bus holds its power, resets and backlight.
+                const SequencerWrite *sequencerUp = nullptr;   ///< The MCU's power-on writes (null: a DCS panel).
+                size_t                sequencerUps = 0;        ///< Their count.
+                const SequencerWrite *sequencerDown = nullptr; ///< Its power-off writes.
+                size_t                sequencerDowns = 0;      ///< Their count.
+                uint8_t               sequencerAddress = 0;    ///< The MCU's I2C address.
+                uint8_t            sequencerBrightnessReg = 0; ///< The MCU's backlight register (0: the board's PWM).
+                const BridgeWrite *bridge = nullptr;           ///< The bridge's register writes, in order.
+                size_t             bridgeWrites = 0;           ///< Their count.
+                bool               softResetBefore = true;     ///< The DCS soft reset first (bridges take none).
 
                 /** @brief Returns the model of @p panel. */
                 static const DsiPanelModel &of(BoardPanel panel);
@@ -98,6 +134,9 @@ class DsiPanel final : public DisplayLink {
                 /** @brief Returns the panel's model, or null before `attach()` found it. */
                 const DsiPanelModel *model() const { return _model; }
 
+                /** @brief Returns the fitted panel's board choice (its link overrides), or null before `attach()`. */
+                const BoardPanelChoice *choice() const { return _choice; }
+
                 /** @brief Returns the backlight's brightness in percent (`display/brightness`). */
                 static uint8_t brightness();
 
@@ -124,16 +163,21 @@ class DsiPanel final : public DisplayLink {
         private:
                 Error probe(const BoardPanelProbe &probe, bool &matched);
                 Error light(bool on);
+                Error sequenced(bool on); ///< A bridge panel's backlight, on its sequencer.
+                Error runSequencer(const SequencerWrite *writes, size_t count);
+                Error sequencerDevice(I2cDevice *&device);
 
-                I2cBus              &_bus;
-                const DsiPanelModel *_model = nullptr;
-                bool                 _set = false;      // its commands sent since the scan started
-                bool                 _lit = false;      // the backlight on
-                bool                 _pwm = false;      // the backlight's PWM channel held
-                uint32_t             _hz = 0;           // testBacklight()'s frequency (0: the board's)
-                uint16_t             _testPermille = 0; // and its share (0: display/brightness's)
-                bool                 _wantOn = true;    // the output on (setOutput())
-                bool                 _dimmed = false;   // setDimmed()
+                I2cBus                 &_bus;
+                const DsiPanelModel    *_model = nullptr;
+                const BoardPanelChoice *_choice = nullptr;    // the board's entry that matched
+                I2cDevice              *_sequencer = nullptr; // a bridge panel's power/backlight MCU
+                bool                    _set = false;         // its commands sent since the scan started
+                bool                    _lit = false;         // the backlight on
+                bool                    _pwm = false;         // the backlight's PWM channel held
+                uint32_t                _hz = 0;              // testBacklight()'s frequency (0: the board's)
+                uint16_t                _testPermille = 0;    // and its share (0: display/brightness's)
+                bool                    _wantOn = true;       // the output on (setOutput())
+                bool                    _dimmed = false;      // setDimmed()
 };
 
 BMDS_NAMESPACE_END

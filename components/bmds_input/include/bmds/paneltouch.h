@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <bmds/board.h>
 #include <bmds/config.h>
 #include <bmds/error.h>
 #include <bmds/io.h>
@@ -93,7 +94,11 @@ class PanelTouch {
 
                 void  run();
                 Error attach();
+                Error attachSt712x(const BoardTouch &b);       ///< One candidate, ST712x protocol.
+                Error attachFt5x06(const BoardTouch &b);       ///< One candidate, FT5x06 protocol.
                 Error read(Point (&points)[MaxContacts], size_t &count); // the fingers, on the desktop
+                Error readSt712x(Point (&points)[MaxContacts], size_t &count);
+                Error readFt5x06(Point (&points)[MaxContacts], size_t &count);
                 void  track(const Point (&points)[MaxContacts], size_t count, bool lifts);
                 void  contact(PointerEvent::Contact action, const Contact &c);
                 void  finger(const Point (&points)[2], size_t count, uint32_t nowMs);
@@ -107,6 +112,8 @@ class PanelTouch {
                 I2cDevice *_device = nullptr;
                 uint16_t   _maxX = 0; // its coordinates' range (the panel's pixels, read at attach)
                 uint16_t   _maxY = 0;
+                BoardTouchChip _chip = BoardTouchChip::None; // the candidate that answered at attach
+                bool       _polled = false; // no interrupt line: its reports are read every PollMs
                 Gesture    _gesture = Gesture::None;
                 uint16_t   _downX = 0; // where the finger went down (the desktop's)
                 uint16_t   _downY = 0;
