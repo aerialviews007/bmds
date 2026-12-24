@@ -48,6 +48,15 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      (`bmds_net/wifidevice.cpp`, not the esp_hosted host lib); SDIO pins CLK18 CMD19
      D0-3 14-17, reset GPIO54, slave preflashed 2.12.9. Gate: `wifi` joins an SSID,
      `ping` answers.
+     *Emulator-green 2026-12-24* (esp-emu 1.6 `--hosted bridge:` pair + the factory
+     2.12.9 C5 image): scan sees the model's AP, WPA3-SAE join completes (give it ~10 s:
+     the slave's reconnect state machine retries once), `ping 10.0.2.1` answers ~11 ms.
+     Two driver fixes landed on the way: `7014b43` (a board with no C5 EN line must not
+     abort HostedLink::start — the module's reset is hard-wired, GPIO54 is the model's
+     --hosted-reset-gpio handle) and `5861198` (last CMD53 chunk padded to a whole 512-byte
+     block, as esp-hosted's own host does; the byte-mode tail arrived one byte short and
+     every RPC timed out at transport_init). `update coprocessor` offers 3.1.0 but 2.12.9
+     is the working contract.
    - **Display = the Raspberry Pi 7" Touch Display** (800x480) on the carrier's rear 15P
      DSI connector (the RPi-compatible FPC): TC358762 bridge + the panel's ATTINY88 power
      sequencer at 0x45 (BMDS `DsiPanelModel.bridge` + `sequencerUp/Down`, already generic),
@@ -67,10 +76,21 @@ emulator run and the owner's bench run pass; the bench is the gate the emulator 
      slave at `0x55` (reg `0x0000`→3) makes it identify the ST7102 and compute its mode —
      the models run in the emulator; its gate for the RPi 7" is a TC358762+ATTINY model at
      `0x45` in the fork.
+     *Updated 2026-12-24*: esp-emu 1.6.0 ships exactly that model — `--i2c-dev 0:0x45
+     --i2c-dev 0:0x38` — and `display` then reports `TC358762, 800x480`, mode 45.023 Hz,
+     backlight on; touch `FT5x06-class at 0x38` comes up polled. What still blocks pixels:
+     the model rejects BMDS's multi-block DSI DMA (`block 48000 vs frame 768000,
+     RAW_NUM_CFG`) — multi-block is legal on silicon (the bridge ends frames by pixel
+     count), so frame delivery is an esp-emu model gap: upstream issue or bench.
    - **SD/MMC**: 4-bit mount at boot (boarddef `.sdCard` set); gate `mount /sd0/p0 /data`,
      `cfg` leads there.
+     *Emulator-green 2026-12-24*: card enumerates EMUSD SDHC 4-bit; the test image must be
+     real FAT32 (cluster count >= 65525, SPC=1 — `makefat.py`; a small-cluster image makes
+     FatFs report "no FAT") — then automount, read-back, and `/home` relocation all pass.
    - **USB host + HID**: USB-A ports (boarddef `.usbHost`): enumeration, a stick as
      storage, a keyboard/mouse through bmds_input; gate `usb` list + typing on the shell.
+     Stage starts (`USB: host 0 started`) but enumeration is not emulatable — esp-emu
+     issue #104 (no host-mode OTG device-side model); bench gate.
    - **Audio**: ES8311 (0x18 on i2c0) through the NS4150B auto-direction line (STD 53
      gating); gate `audio test` out of the speaker jack.
 5. **Update path + docs close-out**: `build update` package, recovery round-trip, every
