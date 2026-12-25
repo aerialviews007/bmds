@@ -141,3 +141,18 @@ holds the tone at ~439.8 Hz parsed raw), display+touch IDENTIFY green only
 (TC358762 800x480 computed; frames/touch/enumeration stay bench-only).
 Emulator Scanout/WindowManager warnings = the DSI model gap, and on silicon
 with a panel attached those same lines become a real frame-path fault.
+
+## 7. Layer-5 kernel services: emulator ladders + bench runbook (build 5)
+
+Emulator half (green 2026-12-25, these bytes):
+`devplan/osptek-p4c5-kernel-services-test-plan-layer5.md` — esp-emu owns VFS
+(incl. symlinks + grep off the SD card), logging, memory spaces (memtest 0
+errors), tasks/IPC (kill-%+ trap), device model, network, audio at 440.0 Hz,
+and the sz YMODEM export (byte-exact); the fork QEMU owns the display frame
+path (full-frame red captured at the TC358762 bridge, 384000/384000 px).
+
+Bench half (run when the module is on the bench):
+`devplan/osptek-p4c5-bench-test-plan-layer5.md` — nine gates keyed to the same
+image as build 4 (firmware-identical at branch head; sha256 1680163d…). The
+headline line is `display compare` passing on the real panel; the export gate
+uses `bm-ymodem-get.py` (lrzsz `rz -y` mis-parses BMDS sz's header).

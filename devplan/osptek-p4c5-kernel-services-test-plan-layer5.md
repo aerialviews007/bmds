@@ -45,10 +45,12 @@ Gates and results (this build's bytes, 2026-12-25):
 - **Display**: SKIPPED here by default (`BMDS_L5_DISPLAY=1` forces it). The
   model faults at `display test` and the resync flood then drowns every later
   gate's serial output — the fork ladder below is the display gate.
-- **Counters**: `stats > /tmp/l5/stats.txt` writes (23,131 bytes; the `sz`
-  YMODEM header packs 'size mtime mode' space-separated in one field — parse
-  `split()[0]`). Known minor: the sz transfer aborts (YMODEM cancelled) because
-  the gate's read window is shorter than the transfer; file-write gate stands.
+- **Counters**: `stats > /tmp/l5/stats.txt` writes and the `sz` YMODEM
+  transfer now completes byte-exact (23,131/23,131 bytes; client facts: buffer-
+  scan parser against interleaved console spam, ACK then 'C' after block 0,
+  ACK **and 'C'** after EOT, batch end = empty-name block 0 — not a 0x00
+  frame; the header packs 'size mtime mode' space-separated in one field).
+  Host tool ported for the bench: `~/port-devboard/bm-ymodem-get.py`.
 
 Known emulator noise (NOT firmware faults): `Scanout: underrun: resynced`,
 `WindowManager: drawing the present failed` — the esp-emu DSI model can't
@@ -76,7 +78,9 @@ RX desc consumes many single-row TX descs).
 ## 3. What remains for this layer
 
 - Bench (silicon) confirmation of the same gates on the OSPTek module — the
-  bench half of the gate rule; needs the board.
-- Minor tooling: widen the `sz` read window for the stats.txt download.
-- Firmware carry-down: flash `bmds_layer5_flash.bin` (pristine merge, sha256
-  re-verified; never a copy that booted in an emulator — the guest writes back).
+  bench half of the gate rule; needs the board. Runbook:
+  `osptek-p4c5-bench-test-plan-layer5.md` (same image bytes as build 4 —
+  branch head differs from `86e34a9` in docs only).
+- Firmware carry-down: flash `bmds_layer4_flash.bin` (pristine merge, sha256
+  re-verified; never a copy that booted in an emulator — the guest writes
+  back). The emulator variant must never reach silicon (PIE 0, no USB host).
