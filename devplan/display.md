@@ -495,3 +495,32 @@ Superseded for text by `windows.md` (2026-10-05): a desktop with windows, the te
 `display.present`, `display.anim` and `memory.traffic` benchmarks, and `display test` and `display
 fill` no longer print times (`display.draw`, `display.fill`) (`devplan/bench.md` §11). The figures
 above were taken with the old commands.
+
+## Emulator frame path made real (2026-12-25, fork QEMU `bmds-p4` branch)
+
+The display Level-5 gate now closes on the emulator with pixel evidence, on the patched
+Espressif QEMU fork (hw/misc/esp32p4_dma2d.c, hw/misc/esp32p4_dsi_brg.c):
+
+- **Descriptor pixel enums fixed**: `dma2d_pixel_code_t` is 0=MONO8, 1=RGB565, 2=RGB888,
+  3=ARGB8880, 4=RGB880 (ALTE) — the model had 1=565, 2=888, 3=8880, 4=888, 5=ALTE. Fills
+  (src RGB888 -> dst RGB888) took the "conversion" branch and halved every destination row;
+  the canvas was corrupted in place and `display fill` never finished.
+- **RX is a stream, not a pair**: one RX descriptor region (its own vb/r_y, `buf` field)
+  consumes many single-row TX descriptors (`display fill` = regions vb=256 + vb=224 fed by
+  480 one-row TX descs). The model paired TX desc <-> RX desc one-for-one, so only row 0
+  of each half landed; rows 1.. were dropped, and the region's write-back/EOF fired per pair.
+  Now a region row cursor advances per TX row; the RX chain advances only when a region is
+  exhausted, and each region's completion raises suc_eof + write-back exactly once.
+  Effect in `display stats`: block-interrupt worst 10.4M cycles -> 81K, `display fill`
+  returns, and the frame reaches the bridge.
+- **Bridge capture**: the TC358762 model (`esp32p4_dsi_brg.c`) accepts 16-bit DSI DT_CMD_DOP
+  payload pushes, keeps a 3-frame capture ring, and `BMDS_BRG_DUMP=<path> BMDS_BRG_W=800
+  BMDS_BRG_H=480 BMDS_BRG_BPP=2` dumps the latest RGB565 frame window as PPM on exit.
+  `display fill 0 0 800 480 FF0000` under the gdb ladder (`~/port-devboard/run-guide5-gdb.sh`)
+  now yields an 800x480 PPM with 384000/384000 pixels exactly (248,0,0) — full-frame red
+  through canvas -> DMA2D CSC -> scanout blocks -> DSI -> bridge ring.
+  Verified artifact: `~/port-devboard/fork_frame_red_verified.ppm`.
+- esp-emu 1.6.0 keeps the non-display Level-5 gates (VFS/SD, logging, memory, tasks/IPC,
+  network via hosted-C5, audio via ES8311+I2S WAV); its display model still faults at
+  `display test`, so the ladder tolerates that block and the fork ladder is the
+  authoritative display gate.
