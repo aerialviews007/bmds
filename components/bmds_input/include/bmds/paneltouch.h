@@ -34,7 +34,9 @@ struct PointerEvent;
  * §6): down, moves, up, with a number while it is down, for the windows that take touch.
  *
  * The controller's interrupt line wakes the driver's task (its reports, as they come); while a
- * finger is down a read every `HeldCheckMs` also finds a lift whose report was missed.
+ * finger is down a read every `HeldCheckMs` also finds a lift whose report was missed. A board
+ * whose controller has no interrupt line (`BoardTouch::interrupt` unset, the FT5x06 family) is
+ * instead read every `PollMs`.
  *
  * @par Thread Safety
  * `init()` once, from the boot; the rest is its own task's.
@@ -46,6 +48,9 @@ class PanelTouch {
 
                 /** @brief While a finger is down, read at least this often. */
                 static constexpr uint32_t HeldCheckMs = 250;
+
+                /** @brief A controller without an interrupt line (FT5x06 family): read this often. */
+                static constexpr uint32_t PollMs = 20;
 
                 /** @brief Boot stage: starts the board's touch screen driver, if it has one. */
                 static Error init();
@@ -105,6 +110,8 @@ class PanelTouch {
                 Semaphore  _wake{8, 0};
                 IoClaim    _claim;
                 I2cDevice *_device = nullptr;
+                bool       _ft5x06 = false; // the FT5x06 protocol (else ST712x)
+                bool       _polled = false; // no interrupt line: PollMs instead
                 uint16_t   _maxX = 0; // its coordinates' range (the panel's pixels, read at attach)
                 uint16_t   _maxY = 0;
                 Gesture    _gesture = Gesture::None;

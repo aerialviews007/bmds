@@ -10,6 +10,12 @@
  * 0x0010 a status byte (bit 3: points reported), at 0x0009 how many, at 0x0014 seven bytes a point
  * (bit 7 of the first: valid; x in its low 6 bits and the next byte, then y's two, area,
  * intensity, a byte reserved); at 0x0005 the coordinates' range.
+ *
+ * The FT5x06 family (the Raspberry Pi 7" display), from FocalTech's datasheet and the Linux
+ * edt-ft5x06 driver (point_len 6): 8-bit registers; at 0x02 how many points the report holds, at
+ * 0x03 six bytes a point (event flags and x's high bits, x's low byte, the point id and y's high
+ * bits, y's low byte, intensity, area). Its reset is held by the display's own power sequencer
+ * until the panel is up, and its FPC has no interrupt line: the driver polls it.
  */
 
 #include <driver/gpio.h>
@@ -43,6 +49,15 @@ namespace {
         constexpr unsigned int AttachTries = 6; // its firmware starting with the panel's
         constexpr unsigned int AttachRetryMs = 50;
         constexpr int          SlopLogical = 8; // moved further than this: a drag
+
+        // The FT5x06 family (8-bit registers).
+        constexpr uint8_t FtRegTouchNum = 0x02; // points in the report
+        constexpr uint8_t FtRegPoints = 0x03;   // the report itself
+        constexpr uint8_t FtRegFwId = 0x09;     // its firmware's ID
+        constexpr size_t  FtPointBytes = 6;
+        constexpr size_t  FtMaxPoints = 5;
+        constexpr uint8_t FtEventReleased = 0x01; // the point's high two bits: a finger lifted
+        constexpr uint16_t FtMaxX = 800, FtMaxY = 480; // the 7" display's glass: no range registers
 
         constinit StaticObject<PanelTouch> touch;
 
@@ -87,34 +102,40 @@ void PanelTouch::readStats(void *arg, Span<int64_t> v) {
 
 Error PanelTouch::init() {
         const BoardTouch &b = board().touch;
-        if (b.chip != BoardTouchChip::St712x || touch.isCreated()) return Error::Ok;
-        if (!b.interrupt.isGpio()) return Error::NotSupported; // its edges are what wake the driver
+        if (b.chip == BoardTouchChip::None || touch.isCreated()) return Error::Ok;
+        const bool ft5x06 = b.chip == BoardTouchChip::Ft5x06;
+        const bool polled = !b.interrupt.isGpio(); // FT5x06's FPC carries no interrupt line
+        if (polled && !ft5x06) return Error::NotSupported; // the ST712x's edges are what wake us
         touch.create();
         PanelTouch &t = *touch;
-        const IoUse uses[] = {{Io::pad(b.interrupt.gpio), "touch interrupt"}};
-        IoResource  blocked = NoIoResource;
-        auto [claim, cerr] = Io::claim("touch", uses, 0, &blocked);
-        if (cerr.isError()) {
-                bmdsWarn("Touch: its interrupt line is taken: %s", cerr.desc());
-                return cerr;
-        }
-        t._claim = std::move(claim);
+        t._ft5x06 = ft5x06;
+        t._polled = polled;
         t._stats.setName("touch", 0);
         (void)Stats::add(t._stats); // without them, it still works
-        // Pulsed as each report is ready: its leading edge wakes the task (the board's pull-up).
-        const auto    pin = static_cast<gpio_num_t>(b.interrupt.gpio);
-        gpio_config_t io = {};
-        const int     gpio = b.interrupt.gpio; // a GPIO (checked above); masked: a board without one's
-        io.pin_bit_mask = 1ull << (gpio & 63);
-        io.mode = GPIO_MODE_INPUT;
-        io.intr_type = b.interrupt.activeLow ? GPIO_INTR_NEGEDGE : GPIO_INTR_POSEDGE;
-        esp_err_t err = gpio_config(&io);
-        if (err == ESP_OK) {
-                err = gpio_install_isr_service(0);
-                if (err == ESP_ERR_INVALID_STATE) err = ESP_OK; // installed by another driver
+        if (!polled) {
+                const IoUse uses[] = {{Io::pad(b.interrupt.gpio), "touch interrupt"}};
+                IoResource  blocked = NoIoResource;
+                auto [claim, cerr] = Io::claim("touch", uses, 0, &blocked);
+                if (cerr.isError()) {
+                        bmdsWarn("Touch: its interrupt line is taken: %s", cerr.desc());
+                        return cerr;
+                }
+                t._claim = std::move(claim);
+                // Pulsed as each report is ready: its leading edge wakes the task (the board's pull-up).
+                const auto    pin = static_cast<gpio_num_t>(b.interrupt.gpio);
+                gpio_config_t io = {};
+                const int     gpio = b.interrupt.gpio; // a GPIO (checked above)
+                io.pin_bit_mask = 1ull << (gpio & 63);
+                io.mode = GPIO_MODE_INPUT;
+                io.intr_type = b.interrupt.activeLow ? GPIO_INTR_NEGEDGE : GPIO_INTR_POSEDGE;
+                esp_err_t err = gpio_config(&io);
+                if (err == ESP_OK) {
+                        err = gpio_install_isr_service(0);
+                        if (err == ESP_ERR_INVALID_STATE) err = ESP_OK; // installed by another driver
+                }
+                if (err == ESP_OK) err = gpio_isr_handler_add(pin, lineIsr, &t);
+                if (err != ESP_OK) return Error::fromEspErr(err);
         }
-        if (err == ESP_OK) err = gpio_isr_handler_add(pin, lineIsr, &t);
-        if (err != ESP_OK) return Error::fromEspErr(err);
         Task::Config tc;
         tc.name = "touch";
         tc.stackBytes = 3072;
@@ -132,8 +153,8 @@ void PanelTouch::entry(void *arg) {
         for (;;) Task::sleep(WaitForever);
 }
 
-// Woken by the line's edges; while a finger is down, also by the long press's time and
-// `HeldCheckMs` (a lift whose report went unseen).
+// Woken by the line's edges (or, polled, woken by its own time); while a finger is down, also by
+// the long press's time and `HeldCheckMs` (a lift whose report went unseen).
 void PanelTouch::run() {
         if (attach().isError()) {
                 bmdsWarn("Touch: no controller answers at 0x%02x", unsigned(board().touch.address));
@@ -149,6 +170,7 @@ void PanelTouch::run() {
                 } else if (_gesture != Gesture::None) {
                         wait = HeldCheckMs;
                 }
+                if (_polled && wait > PollMs) wait = PollMs;
                 (void)_wake.acquire(wait);
                 while (_wake.tryAcquire().isOk()) {} // one read sees them all
                 Point  points[MaxContacts];
@@ -190,7 +212,29 @@ Error PanelTouch::attach() {
         auto [device, derr] = bus->device(b.address, BusHz, BusTimeoutMs);
         if (derr.isError()) return derr;
         _device = device;
-        Error   err;
+        Error err;
+        if (_ft5x06) {
+                // Its firmware starts with the display's own power sequence (the touch reset is held
+                // by the display's sequencer until the panel is up): ask its firmware's ID until it
+                // answers, or give up if it never comes to the bus.
+                uint8_t fwid = 0;
+                for (unsigned int i = 0; i < AttachTries; ++i) {
+                        if (i != 0) Task::sleep(AttachRetryMs);
+                        auto [v, verr] = _device->readRegister(FtRegFwId, BusTimeoutMs);
+                        if (verr.isOk()) {
+                                fwid = v;
+                                err = Error::Ok;
+                                break;
+                        }
+                        err = verr;
+                }
+                if (err.isError()) return err;
+                _maxX = FtMaxX;
+                _maxY = FtMaxY;
+                bmdsInfo("Touch: FT5x06 (firmware 0x%02x), %ux%u, %u points, polled", unsigned(fwid),
+                         unsigned(_maxX), unsigned(_maxY), unsigned(FtMaxPoints));
+                return Error::Ok;
+        }
         uint8_t version = 0, range[5] = {};
         for (unsigned int i = 0; i < AttachTries; ++i) {
                 if (i != 0) Task::sleep(AttachRetryMs);
@@ -211,6 +255,27 @@ Error PanelTouch::attach() {
 // The valid points of its report, on the desktop (@p count 0: no finger).
 Error PanelTouch::read(Point (&points)[MaxContacts], size_t &count) {
         count = 0;
+        if (_ft5x06) {
+                auto [n, nerr] = _device->readRegister(FtRegTouchNum, BusTimeoutMs);
+                if (nerr.isError()) return nerr;
+                if (n == 0) return Error::Ok;
+                if (n > FtMaxPoints) n = FtMaxPoints;
+                uint8_t report[FtMaxPoints * FtPointBytes];
+                Error   err = _device->writeRead(ByteSpan(&FtRegPoints, 1),
+                                                 WritableByteSpan(report, size_t(n) * FtPointBytes), BusTimeoutMs);
+                if (err.isError()) return err;
+                for (size_t i = 0; i < n && count < MaxContacts; ++i) {
+                        const uint8_t *p = report + i * FtPointBytes;
+                        if ((p[0] >> 6) == FtEventReleased) continue; // a lift: its absence from the next
+                        const uint32_t px = uint32_t(p[0] & 0x0f) << 8 | p[1];  // event flags, then x
+                        const uint32_t py = uint32_t(p[2] & 0x0f) << 8 | p[3];  // the point id, then y
+                        if (!toDesktop(px, py, points[count].x, points[count].y)) continue;
+                        points[count].pressure = p[4];
+                        points[count].area = p[5];
+                        ++count;
+                }
+                return Error::Ok;
+        }
         const uint8_t sreg[] = {uint8_t(RegStatus >> 8), uint8_t(RegStatus)};
         uint8_t       status = 0;
         Error         err = _device->writeRead(ByteSpan(sreg, 2), WritableByteSpan(&status, 1), BusTimeoutMs);
