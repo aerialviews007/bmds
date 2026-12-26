@@ -1,0 +1,14 @@
+# The OSPTek ESP32-P4C5's configuration, layered over the repository's sdkconfig.defaults when a
+# build is configured for it (BMDS_BOARD=osptek_esp32p4c5; docs/BUILDING.md). Only what is this
+# board's goes here: the chip's settings are common to every board.
+#
+# Its console is the carrier's CH343P USB-UART bridge on UART0 (GPIO37/38, the UART0 IOMUX pads):
+# the module's USB pads reach the Type-C data port, which is the OTG HS controller's (the USB host),
+# not USB-Serial/JTAG. ESP-IDF's early console follows, and BMDS runs its shell on the UART
+# (Board::uartConsole, components/bmds_board/include/bmds/board.h).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# SDIO (the ESP32-C5 for Wi-Fi, devplan/network.md §38): IDF's SDIO calls (sdmmc_io).
+CONFIG_SD_ENABLE_SDIO_SUPPORT=y
+
+CONFIG_BMDS_BOARD_OSPTek_ESP32P4C5=y

@@ -15,12 +15,17 @@ menu "BMDS board"
         config BMDS_BOARD_M5STACK_TAB5
             bool "M5Stack Tab5"
             depends on IDF_TARGET_ESP32P4
+
+        config BMDS_BOARD_OSPTek_ESP32P4C5
+            bool "OSPTek ESP32-P4C5-Module"
+            depends on IDF_TARGET_ESP32P4
     endchoice
 
     config BMDS_BOARD_DIR
         string
         default "olimex_esp32p4_pc" if BMDS_BOARD_OLIMEX_ESP32P4_PC
         default "m5stack_tab5" if BMDS_BOARD_M5STACK_TAB5
+        default "osptek_esp32p4c5" if BMDS_BOARD_OSPTek_ESP32P4C5
 
     config BMDS_BOARD_RELEASE_PREFIX
         string
@@ -29,6 +34,7 @@ menu "BMDS board"
         # names it), later boards' their own.
         default "" if BMDS_BOARD_OLIMEX_ESP32P4_PC
         default "m5stack_tab5-" if BMDS_BOARD_M5STACK_TAB5
+        default "osptek_esp32p4c5-" if BMDS_BOARD_OSPTek_ESP32P4C5
 
     config BMDS_COPROCESSOR
         string
@@ -36,5 +42,6 @@ menu "BMDS board"
         # built for its update package; empty: none.
         default "" if BMDS_BOARD_OLIMEX_ESP32P4_PC
         default "esp32c6" if BMDS_BOARD_M5STACK_TAB5
+        default "esp32c5" if BMDS_BOARD_OSPTek_ESP32P4C5
 
 endmenu
