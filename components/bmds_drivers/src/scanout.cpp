@@ -792,8 +792,7 @@ Error Scanout::genericWriteLong(ByteSpan payload) {
         bool sent = true;
         for (size_t at = 0; sent && at < payload.size(); at += 4) {
                 uint32_t word = 0;
-                for (size_t i = 0; i < 4 && at + i < payload.size(); ++i)
-                        word |= uint32_t(payload[at + i]) << (8 * i);
+                for (size_t i = 0; i < 4 && at + i < payload.size(); ++i) word |= uint32_t(payload[at + i]) << (8 * i);
                 sent = waitWhile(host, mipi_dsi_host_ll_gen_is_write_fifo_full);
                 if (sent) mipi_dsi_host_ll_gen_write_payload_fifo(host, word);
         }

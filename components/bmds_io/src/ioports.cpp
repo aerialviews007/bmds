@@ -355,11 +355,11 @@ namespace IoSetups {
                         // console USB: Board::uartConsole): its port starts, forced, before the
                         // shell stage can run on it. `io/uartN` still restates it.
                         const unsigned n = board().uartConsole ? unsigned(board().uart.port) : UartCount;
-                        if (n < UartCount && !s->uarts[n].running && board().uart.tx != NoGpio
-                            && board().uart.rx != NoGpio) {
+                        if (n < UartCount && !s->uarts[n].running && board().uart.tx != NoGpio &&
+                            board().uart.rx != NoGpio) {
                                 IoUartSetup b;
-                                b.tx   = board().uart.tx;
-                                b.rx   = board().uart.rx;
+                                b.tx = board().uart.tx;
+                                b.rx = board().uart.rx;
                                 b.baud = board().uart.baud;
                                 b.force = true;
                                 startUart(n, s->uarts[n], b);
@@ -377,12 +377,14 @@ namespace IoSetups {
         Console *uartConsole(unsigned n) {
                 if (!state.isCreated() || n >= UartCount) return nullptr;
                 Mutex::Locker lock(state->lock, WaitForever);
-                UartPort &p = state->uarts[n];
+                UartPort     &p = state->uarts[n];
                 return p.running ? p.console : nullptr;
         }
 
 } // namespace IoSetups
 
-Console *Io::uartPortConsole(unsigned port) { return IoSetups::uartConsole(port); }
+Console *Io::uartPortConsole(unsigned port) {
+        return IoSetups::uartConsole(port);
+}
 
 BMDS_NAMESPACE_END

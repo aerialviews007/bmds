@@ -176,6 +176,9 @@ class DsiPanel final : public DisplayLink {
                 Error probe(const BoardPanelProbe &probe, bool &matched);
                 Error light(bool on);
                 Error sequencerUp(Scanout &scanout); // a bridge model's: the display's rails, the bridge's registers
+                bool  bridgeBacklight() const {      // the model's backlight is its controller's PWM byte
+                        return _model != nullptr && _model->sequencer.pwmReg != 0;
+                }
 
                 I2cBus                 &_bus;
                 const DsiPanelModel    *_model = nullptr;
