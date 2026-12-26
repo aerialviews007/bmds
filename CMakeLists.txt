@@ -16,6 +16,13 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # instead of every component in ESP-IDF.
 idf_build_set_property(MINIMAL_BUILD ON)
 
+# QEMU verification: its P4 model lacks the PIE vector instructions, so emu builds ask for the
+# scalar SIMD kernels (`-DEMU_SCALAR_SIMD=ON`); see components/bmds_core/include/bmds/simd.h.
+option(EMU_SCALAR_SIMD "Force scalar SIMD kernels (for QEMU's P4 without PIE)" OFF)
+if(EMU_SCALAR_SIMD)
+    idf_build_set_property(COMPILE_OPTIONS "-DBMDS_EMU_SCALAR" APPEND)
+endif()
+
 # PROJECT_VER: bmds/version.h's version and the commit (cmake/version.cmake).
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/version.cmake)
 

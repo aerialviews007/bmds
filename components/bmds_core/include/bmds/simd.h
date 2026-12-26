@@ -12,7 +12,9 @@
 #include <bmds/config.h>
 
 // The ESP32-P4's PIE vector unit and hardware loops, when this build targets them.
-#if defined(ESP_PLATFORM) && defined(__riscv_xespv) && defined(__riscv_xesploop)
+// (BMDS_EMU_SCALAR: QEMU's ESP32-P4 model still lacks the PIE instructions, so verification
+// builds against it ask for the scalar kernels; the runtime `simd` command is unaffected.)
+#if defined(ESP_PLATFORM) && defined(__riscv_xespv) && defined(__riscv_xesploop) && !defined(BMDS_EMU_SCALAR)
 #define BMDS_HAS_PIE 1
 #else
 #define BMDS_HAS_PIE 0
