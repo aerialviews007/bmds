@@ -784,6 +784,26 @@ Error Scanout::dcsWrite(uint8_t command, ByteSpan params) {
         return waitSent();
 }
 
+Error Scanout::genericWriteLong(ByteSpan payload) {
+        if (!_commands) return Error::InvalidState;
+        if (payload.size() == 0 || payload.size() > MaxCommandParams) return Error::Invalid;
+        dsi_host_dev_t *host = _hw->hal.host;
+        // The payload in 32-bit words, little end first (as dcsWrite()'s, without a command byte).
+        bool sent = true;
+        for (size_t at = 0; sent && at < payload.size(); at += 4) {
+                uint32_t word = 0;
+                for (size_t i = 0; i < 4 && at + i < payload.size(); ++i)
+                        word |= uint32_t(payload[at + i]) << (8 * i);
+                sent = waitWhile(host, mipi_dsi_host_ll_gen_is_write_fifo_full);
+                if (sent) mipi_dsi_host_ll_gen_write_payload_fifo(host, word);
+        }
+        if (sent)
+                sent = sendHeader(host, MIPI_DSI_DT_GENERIC_LONG_WRITE, uint8_t(payload.size() >> 8),
+                                  uint8_t(payload.size() & 0xff));
+        if (!sent) return Error::Timeout;
+        return waitSent();
+}
+
 Result<size_t> Scanout::dcsRead(uint8_t command, WritableByteSpan out) {
         if (!_commands) return makeError<size_t>(Error::InvalidState);
         if (out.size() == 0 || out.size() > MaxReadBytes) return makeError<size_t>(Error::Invalid);
