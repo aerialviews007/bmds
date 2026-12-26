@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <bmds/config.h>
+#include <bmds/console.h>
 #include <bmds/error.h>
 #include <bmds/iochip.h>
 #include <bmds/iopad.h>
@@ -123,6 +124,13 @@ namespace Io {
          * @blocking Waits for the registry's lock.
          */
         Error checkSetups(StringView value);
+
+        /**
+         * @brief The running UART port @p port's console (`/dev/ttyS<port>`'s terminal):
+         *        `Board::uartConsole` boards run their shell on it.
+         * @return The console, or null while no such port runs. @nonblocking
+         */
+        Console *uartPortConsole(unsigned port);
 
         /**
          * @brief The boot stage `iogpio`: applies `io/gpio` (after the drivers have claimed

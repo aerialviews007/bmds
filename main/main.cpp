@@ -21,6 +21,7 @@
 #include <bmds/kept.h>
 #include <bmds/psramwindow.h>
 #include <bmds/filehandle.h>
+#include <bmds/board.h>
 #include <bmds/boardlines.h>
 #include <bmds/i2cbus.h>
 #include <bmds/hardwareclock.h>
@@ -65,8 +66,13 @@ namespace {
         // Pid 1: the serial shell, a login shell (devplan/processes.md §3.4), leading a session on
         // the serial console. It never ends.
         bmds::Error startSerialShell() {
-                bmds::Console &console = bmds::UsbSerialConsole::instance();
-                auto [handle, err] = bmds::FileHandle::open(console, bmds::FileHandle::ReadWrite);
+                // A board whose console is its UART (a USB-UART bridge on the carrier, no console
+                // USB: Board::uartConsole) runs the shell on that port; the others on USB-Serial/JTAG.
+                bmds::Console *console = bmds::board().uartConsole
+                                                 ? bmds::Io::uartPortConsole(bmds::board().uart.port)
+                                                 : static_cast<bmds::Console *>(&bmds::UsbSerialConsole::instance());
+                if (console == nullptr) return bmds::Error::NotSupported;
+                auto [handle, err] = bmds::FileHandle::open(*console, bmds::FileHandle::ReadWrite);
                 if (err.isError()) return err;
                 bmds::FdTable fds;
                 (void)fds.set(bmds::FdTable::Stdin, handle);
@@ -78,7 +84,7 @@ namespace {
                 request.args = bmds::Span<const bmds::StringView>(Args, 2);
                 request.fds = &fds;
                 request.cwd = "/";
-                request.console = &console;
+                request.console = console;
                 request.session = true;
                 return loader.start(request).error();
         }

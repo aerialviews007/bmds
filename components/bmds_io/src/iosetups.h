@@ -12,6 +12,7 @@
 #pragma once
 
 #include <bmds/config.h>
+#include <bmds/console.h>
 #include <bmds/error.h>
 #include <bmds/iochip.h>
 
@@ -38,6 +39,13 @@ namespace IoSetups {
 
         /** @brief The boot stage's ports (`Io::startSetups()` calls it). */
         Error startPorts();
+
+        /**
+         * @brief UART @p n's running port as a `Console` (devplan/io.md §11.1): what
+         *        `Board::uartConsole` boards run the shell on.
+         * @return The console, or null if the port isn't running.
+         */
+        Console *uartConsole(unsigned n);
 
         /** @brief The SPI ports (`io/spi2`, `io/spi3`: devplan/io.md §11.5); `startPorts()` calls it. */
         Error startSpiPorts();

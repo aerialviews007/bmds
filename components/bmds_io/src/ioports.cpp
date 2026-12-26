@@ -14,6 +14,7 @@
 #include <new>
 #include <utility>
 #include <bmds/gpiochip.h>
+#include <bmds/board.h>
 #include <bmds/io.h>
 #include <bmds/ioport.h>
 #include <bmds/iosetup.h>
@@ -350,6 +351,19 @@ namespace IoSetups {
                 {
                         Mutex::Locker lock(s->lock, WaitForever);
                         for (unsigned n = 0; n < UartCount; ++n) applyUart(n);
+                        // A board whose console is its UART (a USB-UART bridge on the carrier, no
+                        // console USB: Board::uartConsole): its port starts, forced, before the
+                        // shell stage can run on it. `io/uartN` still restates it.
+                        const unsigned n = board().uartConsole ? unsigned(board().uart.port) : UartCount;
+                        if (n < UartCount && !s->uarts[n].running && board().uart.tx != NoGpio
+                            && board().uart.rx != NoGpio) {
+                                IoUartSetup b;
+                                b.tx   = board().uart.tx;
+                                b.rx   = board().uart.rx;
+                                b.baud = board().uart.baud;
+                                b.force = true;
+                                startUart(n, s->uarts[n], b);
+                        }
                 }
                 if (const Error err = s->watcher.start(StringView("io"), changed, nullptr); err.isError()) return err;
                 if (const Error err = startSpiPorts(); err.isError()) return err;
@@ -360,6 +374,15 @@ namespace IoSetups {
                 return startAdc();
         }
 
+        Console *uartConsole(unsigned n) {
+                if (!state.isCreated() || n >= UartCount) return nullptr;
+                Mutex::Locker lock(state->lock, WaitForever);
+                UartPort &p = state->uarts[n];
+                return p.running ? p.console : nullptr;
+        }
+
 } // namespace IoSetups
+
+Console *Io::uartPortConsole(unsigned port) { return IoSetups::uartConsole(port); }
 
 BMDS_NAMESPACE_END
