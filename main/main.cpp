@@ -63,6 +63,14 @@ namespace {
         // Runs programs (stateless).
         constinit bmds::Loader loader;
 
+        // The console stage: the console's USB device, only on boards whose console it is. A board
+        // whose console is its UART (Board::uartConsole) has no console USB device to init: the
+        // peripheral is wired to a host port instead (docs/boards/osptek-esp32p4c5.md).
+        bmds::Error initConsole() {
+                if (bmds::board().uartConsole) return bmds::Error::Ok;
+                return bmds::UsbSerialConsole::init();
+        }
+
         // Pid 1: the serial shell, a login shell (devplan/processes.md §3.4), leading a session on
         // the serial console. It never ends.
         bmds::Error startSerialShell() {
@@ -110,7 +118,7 @@ namespace {
         }
 
         constexpr bmds::Boot::Stage SystemStages[] = {
-                {"console", bmds::UsbSerialConsole::init},
+                {"console", initConsole},
                 {"io", bmds::Io::init}, // who holds each pin (devplan/io.md): before any driver claims
                 {"window",
                  bmds::PsramWindow::init}, // the PSRAM addresses after the heap's: large blocks, programs' pages
