@@ -98,13 +98,18 @@ namespace Detail {
         // The rear 15-pin Raspberry-Pi-compatible DSI connector (FPC J6): the two DSI data pairs,
         // the clock pair, the I2C above, and power. It drives the Raspberry Pi 7" touchscreen
         // (its TC358762 bridge and ATTINY power controller): probed by that controller answering.
+        // Another screen for this connector: its model in dsipanel.cpp (timing, bridge registers
+        // or DCS stream, power sequencer), a BoardPanel value, and a choice here with its probe
+        // and — when its link differs — its own lanes and laneMbps.
         inline constexpr BoardPanelChoice Panels[] = {
-                {BoardPanel::Tc358762, {BoardPanelProbe::Kind::I2cAnswers, 0x45, 0, 0}},
+                {BoardPanel::Tc358762,
+                 {BoardPanelProbe::Kind::I2cAnswers, 0x45, 0, 0},
+                 1 /* the bridge takes one data lane */},
         };
 
         inline constexpr Board BoardDefinition = {
                 .name = "OSPTek ESP32-P4C5-Module",
-                .xtalHz = 40'000'000, // the module's main crystal (its X1 24 MHz is the camera's MCLK)
+                .xtalHz = 40'000'000,              // the module's main crystal (its X1 24 MHz is the camera's MCLK)
                 .flashBytes = 16u * 1024u * 1024u, // in-package (ESP32-P4)
                 .psramBytes = 32u * 1024u * 1024u, // in-package
                 .memSpaces =
@@ -167,7 +172,7 @@ namespace Detail {
                                 .ws = 10,
                                 .dout = 9,
                                 .din = 11,
-                                .powerOn = {}, // its LDO is always up
+                                .powerOn = {},             // its LDO is always up
                                 .speakerOn = {.gpio = 53}, // the NS4150B's enable
                         },
                 // No serial number of its own: the chip's factory MAC address.

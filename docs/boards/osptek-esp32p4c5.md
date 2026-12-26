@@ -83,6 +83,15 @@ PORTB power wait never passes on a real panel, that is the suspect.
 Touch is an FT5x06-family controller at **0x38** on the same I2C, five points, six bytes a point from
 register 0x03, no interrupt line on the FPC: `BoardTouchChip::Ft5x06`, polled.
 
+**Another screen on J6** is a defined model, not driver code: an entry in the `Models[]` table of
+`components/bmds_drivers/src/dsipanel.cpp` (its timing; either a DCS `init` stream or, behind a bridge,
+a `PanelSequencer` — the display's power controller's registers — and its `bridgeInit` generic long
+writes), a `BoardPanel` enum value, and a `BoardPanelChoice` in this board's `Panels[]` with the probe
+that tells it apart and — when its link differs — its own `lanes` / `laneMbps` (the Pi 7" states its
+one lane there). `attach()` probes the choices in order; `Display::start()` sizes the link from the
+choice that matched. The front YDP glass, if driven, would arrive exactly this way (its ST7102 stream
+and 2-lane 820 Mbps link differ from the Pi display's).
+
 ## Storage, audio, and what is not driven yet
 
 - **microSD**: slot 0, 4-bit on the IOMUX pins D0-D3 39-42, CLK 43, CMD 44, card-detect 45 (active low),

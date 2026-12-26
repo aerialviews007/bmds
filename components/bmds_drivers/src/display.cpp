@@ -501,19 +501,27 @@ Result<VideoTiming> Display::fitMode(const VideoTiming &mode, uint8_t lanes, uin
 Error Display::start(const VideoTiming &mode, Surface::Buffering buffering, uint32_t laneMbps) {
         stop();
         const VideoTiming *fixed = _link.fixedTiming(); // a panel's: whatever was asked
-        auto [timing, ferr] = fitMode(fixed != nullptr ? *fixed : mode);
-        if (ferr.isError()) return ferr;
+        // The fitted screen's link: the board's, or its choice's own (a board offering screens
+        // behind different bridges: different lanes, different rates: BoardPanelChoice).
         const BoardDisplay &d = board().display;
-        Scanout::Config     c;
+        uint8_t             lanes = d.dsiLanes;
+        uint32_t            mbps = laneMbps;
+        if (const DsiPanel *p = panel(); p != nullptr && p->choice() != nullptr) {
+                if (p->choice()->lanes != 0) lanes = p->choice()->lanes;
+                if (mbps == 0 && p->choice()->laneMbps != 0) mbps = p->choice()->laneMbps;
+        }
+        auto [timing, ferr] = fitMode(fixed != nullptr ? *fixed : mode, lanes, 0);
+        if (ferr.isError()) return ferr;
+        Scanout::Config c;
         c.timing = timing;
-        c.lanes = d.dsiLanes;
+        c.lanes = lanes;
         c.phyLdo = d.phyLdo;
         c.phyLdoMv = d.phyLdoMv;
         c.onRestart = onLinkRestart;
         c.onRestartArg = this;
         c.onDark = onDark;
         c.onLinkUp = onLinkUp;
-        c.laneMbps = laneMbps;
+        c.laneMbps = mbps;
         _timing = timing;
         // A panel turned (display/rotation): surface 0 is the picture as seen, scanned turned.
         const Surface::Turn turn = fixed != nullptr ? rotation() : Surface::Turn::None;
@@ -534,7 +542,7 @@ Error Display::start(const VideoTiming &mode, Surface::Buffering buffering, uint
         // A panel's turnable (devplan/tablet.md, phase 3): turned later in place (setTurn()).
         Error err = _surface.start(_view.hActive, _view.vActive, buffering, Memory::Lifetime::System, turn, 0,
                                    fixed != nullptr);
-        if (err.isOk()) err = _link.prepare(timing, d.dsiLanes);
+        if (err.isOk()) err = _link.prepare(timing, lanes);
         if (err.isOk()) err = _scanout.start(c, _surface);
         if (err.isOk()) err = _link.started();
         if (err.isOk() && !_outputOn) err = setOutput(false, StartTimeoutMs); // as it was before

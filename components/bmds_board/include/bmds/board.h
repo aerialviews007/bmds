@@ -188,10 +188,15 @@ struct BoardPanelProbe {
                 uint8_t  value = 0;           ///< The value that means this panel (`I2cReg16`).
 };
 
-/** @brief One panel a board may have: tried in order, the first whose probe matches. */
+/** @brief One screen a board may have: tried in order, the first whose probe
+ *         matches. `lanes` and `laneMbps` override the display's DSI link for
+ *         this one (0s: the board's): screens behind different bridges scan
+ *         at different rates. */
 struct BoardPanelChoice {
                 BoardPanel      panel = BoardPanel::St7121; ///< The panel.
                 BoardPanelProbe probe = {};                 ///< How to tell it is this one.
+                uint8_t         lanes = 0;   ///< Its DSI data lanes (0: `BoardDisplay::dsiLanes`).
+                uint16_t        laneMbps = 0; ///< Its lane bit rate (0: the one asked for).
 };
 
 /** @brief Display output. */

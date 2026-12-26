@@ -200,10 +200,12 @@ namespace Detail {
         // touch"): the old panel's GT911 at 0x14 or 0x5D (by GPIO23's level as it left reset), else
         // the touch firmware's version at 0x55 (ST7123: 3, ST7121: 1). Nothing matching: no display.
         inline constexpr BoardPanelChoice Panels[] = {
-                {BoardPanel::Ili9881c, {BoardPanelProbe::Kind::I2cAnswers, 0x14, 0, 0}},
-                {BoardPanel::Ili9881c, {BoardPanelProbe::Kind::I2cAnswers, 0x5d, 0, 0}},
-                {BoardPanel::St7123, {BoardPanelProbe::Kind::I2cReg16, 0x55, 0x0000, 3}},
-                {BoardPanel::St7121, {BoardPanelProbe::Kind::I2cReg16, 0x55, 0x0000, 1}},
+                // The tail (0, 0): the DSI link's lanes and bit rate, empty = the board's
+                // BoardDisplay has them (these four all share the Tab5's two lanes).
+                {BoardPanel::Ili9881c, {BoardPanelProbe::Kind::I2cAnswers, 0x14, 0, 0}, 0, 0},
+                {BoardPanel::Ili9881c, {BoardPanelProbe::Kind::I2cAnswers, 0x5d, 0, 0}, 0, 0},
+                {BoardPanel::St7123, {BoardPanelProbe::Kind::I2cReg16, 0x55, 0x0000, 3}, 0, 0},
+                {BoardPanel::St7121, {BoardPanelProbe::Kind::I2cReg16, 0x55, 0x0000, 1}, 0, 0},
         };
 
         inline constexpr BoardLineStep PowerOnSteps[] = {
