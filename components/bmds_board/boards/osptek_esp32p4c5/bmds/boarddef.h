@@ -187,6 +187,8 @@ namespace Detail {
                                 .i2c = 0,
                                 .address = 0x38,
                                 .interrupt = {}, // the Pi display's FPC carries no interrupt line: polled
+                                .maxX = 800,     // the 7" display's glass: the FT5x06 reports its
+                                .maxY = 480,     // coordinates in native pixels, has no range registers
                         },
                 .wifi =
                         {

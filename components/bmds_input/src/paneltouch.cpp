@@ -57,7 +57,6 @@ namespace {
         constexpr size_t  FtPointBytes = 6;
         constexpr size_t  FtMaxPoints = 5;
         constexpr uint8_t FtEventReleased = 0x01; // the point's high two bits: a finger lifted
-        constexpr uint16_t FtMaxX = 800, FtMaxY = 480; // the 7" display's glass: no range registers
 
         constinit StaticObject<PanelTouch> touch;
 
@@ -104,7 +103,7 @@ Error PanelTouch::init() {
         const BoardTouch &b = board().touch;
         if (b.chip == BoardTouchChip::None || touch.isCreated()) return Error::Ok;
         const bool ft5x06 = b.chip == BoardTouchChip::Ft5x06;
-        const bool polled = !b.interrupt.isGpio(); // FT5x06's FPC carries no interrupt line
+        const bool polled = !b.interrupt.isGpio();         // FT5x06's FPC carries no interrupt line
         if (polled && !ft5x06) return Error::NotSupported; // the ST712x's edges are what wake us
         touch.create();
         PanelTouch &t = *touch;
@@ -229,10 +228,15 @@ Error PanelTouch::attach() {
                         err = verr;
                 }
                 if (err.isError()) return err;
-                _maxX = FtMaxX;
-                _maxY = FtMaxY;
-                bmdsInfo("Touch: FT5x06 (firmware 0x%02x), %ux%u, %u points, polled", unsigned(fwid),
-                         unsigned(_maxX), unsigned(_maxY), unsigned(FtMaxPoints));
+                if (b.maxX == 0 || b.maxY == 0) { // the glass's extent is the board's to say
+                        bmdsWarn("Touch: the FT5x06 has no range registers: its glass's extent must be "
+                                 "the board's (BoardTouch::maxX/maxY)");
+                        return Error::NotSupported;
+                }
+                _maxX = b.maxX;
+                _maxY = b.maxY;
+                bmdsInfo("Touch: FT5x06 (firmware 0x%02x), %ux%u, %u points, polled", unsigned(fwid), unsigned(_maxX),
+                         unsigned(_maxY), unsigned(FtMaxPoints));
                 return Error::Ok;
         }
         uint8_t version = 0, range[5] = {};
@@ -266,9 +270,9 @@ Error PanelTouch::read(Point (&points)[MaxContacts], size_t &count) {
                 if (err.isError()) return err;
                 for (size_t i = 0; i < n && count < MaxContacts; ++i) {
                         const uint8_t *p = report + i * FtPointBytes;
-                        if ((p[0] >> 6) == FtEventReleased) continue; // a lift: its absence from the next
-                        const uint32_t px = uint32_t(p[0] & 0x0f) << 8 | p[1];  // event flags, then x
-                        const uint32_t py = uint32_t(p[2] & 0x0f) << 8 | p[3];  // the point id, then y
+                        if ((p[0] >> 6) == FtEventReleased) continue;          // a lift: its absence from the next
+                        const uint32_t px = uint32_t(p[0] & 0x0f) << 8 | p[1]; // event flags, then x
+                        const uint32_t py = uint32_t(p[2] & 0x0f) << 8 | p[3]; // the point id, then y
                         if (!toDesktop(px, py, points[count].x, points[count].y)) continue;
                         points[count].pressure = p[4];
                         points[count].area = p[5];

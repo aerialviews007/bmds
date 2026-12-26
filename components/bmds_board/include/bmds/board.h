@@ -131,10 +131,10 @@ struct BoardLineStep {
 
 /** @brief Serial console UART (in addition to the USB-Serial/JTAG console). */
 struct BoardUart {
-        uint8_t  port = 0;        ///< UART controller index.
-        GpioNum  tx = NoGpio;     ///< TX GPIO.
-        GpioNum  rx = NoGpio;     ///< RX GPIO.
-        uint32_t baud = 115200;   ///< Its rate when `Board::uartConsole` runs the shell on it.
+                uint8_t  port = 0;      ///< UART controller index.
+                GpioNum  tx = NoGpio;   ///< TX GPIO.
+                GpioNum  rx = NoGpio;   ///< RX GPIO.
+                uint32_t baud = 115200; ///< Its rate when `Board::uartConsole` runs the shell on it.
 };
 
 /** @brief microSD card on the SDMMC host. */
@@ -195,8 +195,8 @@ struct BoardPanelProbe {
 struct BoardPanelChoice {
                 BoardPanel      panel = BoardPanel::St7121; ///< The panel.
                 BoardPanelProbe probe = {};                 ///< How to tell it is this one.
-                uint8_t         lanes = 0;   ///< Its DSI data lanes (0: `BoardDisplay::dsiLanes`).
-                uint16_t        laneMbps = 0; ///< Its lane bit rate (0: the one asked for).
+                uint8_t         lanes = 0;                  ///< Its DSI data lanes (0: `BoardDisplay::dsiLanes`).
+                uint16_t        laneMbps = 0;               ///< Its lane bit rate (0: the one asked for).
 };
 
 /** @brief Display output. */
@@ -246,6 +246,9 @@ struct BoardTouch {
                 uint8_t        i2c = 0;                     ///< Its bus (`Board::i2c`'s index).
                 uint8_t        address = 0;                 ///< Its 7-bit address.
                 BoardLine      interrupt = {}; ///< Pulsed as it has a report (a GPIO: its edges wake the driver).
+                uint16_t       maxX = 0;       ///< Its coordinates' x range (0: ask the chip's range registers).
+                uint16_t       maxY = 0;       ///< And y: a chip without range registers (the FT5x06 family)
+                                               ///< takes the glass's extent from the board.
 };
 
 /** @brief Wi-Fi coprocessors: their protocols. */
@@ -454,21 +457,22 @@ struct BoardConnector {
 /** @brief A complete board description. */
 struct Board {
                 const char   *name = "";                     ///< Human-readable board name.
-                uint32_t      xtalHz = 0;                    ///< Main crystal frequency.
-                uint32_t      flashBytes = 0;                ///< Flash size.
-                uint32_t      psramBytes = 0;                ///< PSRAM size (0 = none).
-                BoardMemSpace memSpaces[MemSpaceCount] = {}; ///< Indexed by `MemSpace`.
-                Span<const BoardI2cBus>   i2c;           ///< The I2C buses, `i2c0` first (at most `MaxI2cBuses`).
-                Span<const BoardExpander> expanders;     ///< IO expanders (at most `MaxExpanders`).
-                Span<const BoardLineStep> powerOn;       ///< Lines set at boot, in order, before any driver starts.
-                bool          usbSerialJtag = false; ///< USB-Serial/JTAG is wired to a connector (the console port).
-                bool              usbDeviceOnConsole = false; ///< The OTG FS controller can take the console port.
-                bool          uartConsole = false; ///< The shell and its console run on `uart` (a USB-UART bridge: `usbSerialJtag` false).
-                BoardUart     uart = {};             ///< Auxiliary serial UART.
-                BoardLine         statusLed = {};        ///< User LED (asserted = lit).
-                BoardLine         userButton = {};       ///< User button (asserted = pressed).
-                BoardSdCard   sdCard = {};           ///< microSD.
-                BoardDisplay  display = {};          ///< Display output.
+                uint32_t                  xtalHz = 0;                    ///< Main crystal frequency.
+                uint32_t                  flashBytes = 0;                ///< Flash size.
+                uint32_t                  psramBytes = 0;                ///< PSRAM size (0 = none).
+                BoardMemSpace             memSpaces[MemSpaceCount] = {}; ///< Indexed by `MemSpace`.
+                Span<const BoardI2cBus>   i2c;       ///< The I2C buses, `i2c0` first (at most `MaxI2cBuses`).
+                Span<const BoardExpander> expanders; ///< IO expanders (at most `MaxExpanders`).
+                Span<const BoardLineStep> powerOn;   ///< Lines set at boot, in order, before any driver starts.
+                bool usbSerialJtag = false;          ///< USB-Serial/JTAG is wired to a connector (the console port).
+                bool usbDeviceOnConsole = false;     ///< The OTG FS controller can take the console port.
+                bool uartConsole = false; ///< The shell and its console run on `uart` (a USB-UART
+                                          ///< bridge on the carrier: `usbSerialJtag` false).
+                BoardUart                  uart = {};             ///< Auxiliary serial UART.
+                BoardLine                  statusLed = {};        ///< User LED (asserted = lit).
+                BoardLine                  userButton = {};       ///< User button (asserted = pressed).
+                BoardSdCard                sdCard = {};           ///< microSD.
+                BoardDisplay               display = {};          ///< Display output.
                 BoardUsbHost  usbHost = {};          ///< USB host.
                 BoardEthernet ethernet = {};         ///< Ethernet.
                 BoardAudio    audio = {};            ///< Audio.
