@@ -131,9 +131,10 @@ struct BoardLineStep {
 
 /** @brief Serial console UART (in addition to the USB-Serial/JTAG console). */
 struct BoardUart {
-                uint8_t port = 0;    ///< UART controller index.
-                GpioNum tx = NoGpio; ///< TX GPIO.
-                GpioNum rx = NoGpio; ///< RX GPIO.
+        uint8_t  port = 0;        ///< UART controller index.
+        GpioNum  tx = NoGpio;     ///< TX GPIO.
+        GpioNum  rx = NoGpio;     ///< RX GPIO.
+        uint32_t baud = 115200;   ///< Its rate when `Board::uartConsole` runs the shell on it.
 };
 
 /** @brief microSD card on the SDMMC host. */
@@ -227,6 +228,8 @@ struct BoardKeyboard {
 enum class BoardTouchChip : uint8_t {
         None,   ///< No touch screen.
         St712x, ///< Sitronix ST7121/ST7123 (TDDI: the panel's own), 16-bit registers, ten points.
+        Ft5x06, ///< FocalTech FT5x06 family (the Raspberry Pi 7" display's), 8-bit registers, five
+                ///< points; no interrupt line (the driver polls).
 };
 
 /** @brief A touch screen over the display (devplan/tab5.md step 9): its controller on a bus. */
@@ -452,6 +455,7 @@ struct Board {
                 Span<const BoardLineStep> powerOn;       ///< Lines set at boot, in order, before any driver starts.
                 bool          usbSerialJtag = false; ///< USB-Serial/JTAG is wired to a connector (the console port).
                 bool              usbDeviceOnConsole = false; ///< The OTG FS controller can take the console port.
+                bool          uartConsole = false; ///< The shell and its console run on `uart` (a USB-UART bridge: `usbSerialJtag` false).
                 BoardUart     uart = {};             ///< Auxiliary serial UART.
                 BoardLine         statusLed = {};        ///< User LED (asserted = lit).
                 BoardLine         userButton = {};       ///< User button (asserted = pressed).
