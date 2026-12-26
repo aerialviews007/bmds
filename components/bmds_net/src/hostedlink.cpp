@@ -103,10 +103,12 @@ Error HostedLink::start() {
         }
         std::memset(card, 0, sizeof(sdmmc_card_t));
         // Powered, held in reset briefly, let go: its ROM, then esp-hosted's slave, starts.
-        Error err = BoardLines::set(w.reset, true, LineTimeoutMs);
-        if (err.isOk()) err = BoardLines::set(w.power, true, LineTimeoutMs);
+        // A board whose coprocessor has no switchable supply or reset line (fixed both) drives
+        // only the lines it has.
+        Error err = w.reset.isValid() ? BoardLines::set(w.reset, true, LineTimeoutMs) : Error::Ok;
+        if (err.isOk() && w.power.isValid()) err = BoardLines::set(w.power, true, LineTimeoutMs);
         if (err.isOk()) Task::sleep(ResetMs);
-        if (err.isOk()) err = BoardLines::set(w.reset, false, LineTimeoutMs);
+        if (err.isOk() && w.reset.isValid()) err = BoardLines::set(w.reset, false, LineTimeoutMs);
         // Its SDIO hardware answers before its firmware runs, which resets the peripheral as it
         // starts: talked to only once that is done (esp-hosted's host waits too).
         if (err.isOk()) Task::sleep(BootMs);
