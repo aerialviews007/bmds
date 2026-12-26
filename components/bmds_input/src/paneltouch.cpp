@@ -170,7 +170,7 @@ void PanelTouch::run() {
                 } else if (_gesture != Gesture::None) {
                         wait = HeldCheckMs;
                 }
-                if (_polled && wait > PollMs) wait = PollMs;
+                if (_polled && (wait == WaitForever || wait > PollMs)) wait = PollMs;
                 (void)_wake.acquire(wait);
                 while (_wake.tryAcquire().isOk()) {} // one read sees them all
                 Point  points[MaxContacts];
