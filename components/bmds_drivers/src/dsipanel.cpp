@@ -164,6 +164,48 @@ namespace {
                 return t;
         }
 
+        // The Raspberry Pi 7" glass as the bridge scans it: 800x480 at 20 MHz (the 240 MHz PLL over
+        // 12; the Pi firmware's 25.98 MHz no integer divider of ours reaches). The porches are the
+        // ESP32-P4 ones verified on the Waveshare kit (871x510 clocks, ~45 Hz): its maker warns
+        // 46 back porch wants 23 front (Pi's 1 was not equivalent there). 154x86 mm active.
+        constexpr VideoTiming Rpi7Timing {
+                .pixelKhz = 20'000, .hActive = 800, .hFront = 23, .hSync = 2, .hBack = 46,
+                .vActive = 480, .vFront = 7, .vSync = 2, .vBack = 21,
+        };
+
+        // TC358762 (the Raspberry Pi 7" display's bridge) — its registers as the legacy Linux panel
+        // driver sets them (panel-raspberrypi-touchscreen.c, the sequence ESP32-P4 ports verified),
+        // written over DSI generic long writes: two address bytes and four value bytes, little end
+        // first (Linux's tc358762.c the same way).
+        struct BridgeReg {
+                uint16_t reg;
+                uint32_t value;
+        };
+        constexpr uint8_t BridgeLaneOne = 0x3;      // DSI_LANEENABLE: the clock lane and lane 0
+        inline constexpr BridgeReg BridgeInit[] = {
+                {0x0210, BridgeLaneOne}, // DSI_LANEENABLE
+                {0x0164, 5},             {0x0168, 5},   // PPI_DxS_CLRSIPOCOUNT
+                {0x0144, 0},             {0x0148, 0},   // PPI_DxS_ATMR
+                {0x0114, 3},                           // PPI_LPTXTIMECNT
+                {0x0450, 0},                           // SPICMR
+                {0x0420, 0x00100150},                  // LCDCTRL: RGB888, its VTGEN
+                {0x0464, 0x040f},                      // SYSCTRL
+                {0x0104, 1},                           // PPI_STARTPPI
+                {0x0204, 1},                           // DSI_STARTDSI
+                {0x0480, 1},                           // GPIOC: PC0 an output...
+                {0x0484, 1},                           // GPIOO: ... high: releases the bridge's and the LCD's resets
+        };
+
+        // Its power controller (an ATTINY on the display PCB, the Raspberry Pi's rpi_backlight and
+        // panel drivers): I2C registers, read byte-wise. The ports are write-only; only REG_ID reads.
+        constexpr uint8_t McuRegId = 0x80;      // its firmware's: 0xde revision 1, 0xc3 revision 2
+        constexpr uint8_t McuRegPorta = 0x81;   // BIT(2): the panel's orientation, as the Linux driver leaves it
+        constexpr uint8_t McuRegPortb = 0x82;   // read back: bit 0 low when powered
+        constexpr uint8_t McuRegPowerOn = 0x85; // 1: power on (then wait on PORTB)
+        constexpr uint8_t McuRegPwm = 0x86;     // the backlight's PWM byte
+
+        constexpr unsigned int McuPowerWaitMs = 100; // for nPWRDWN to fall: the Linux driver's 100 tries
+
         // The Tab5's three are 5-inch 16:9 glass: ~62 × 111 mm active (from the diagonal; their data
         // sheets would say exactly), ~294 pixels an inch.
         constexpr DsiPanelModel Models[] = {
@@ -172,8 +214,11 @@ namespace {
                 // ST7121 at 80 MHz, 64.6 Hz. Tried 60 MHz (48.5 Hz, a quarter less PSRAM for the scan,
                 // against tab5.md step 18's underruns): the panel flickered (2026-11-24).
                 {"ST7121", timing(2, 40, 40, 20, 24, 220), St7121Init, sizeof(St7121Init), 5, true, 62, 111},
+                // The Raspberry Pi 7": its own bridge sequence above, not DCS, and its power
+                // controller probed at 0x45. 800x480 landscape as the glass is.
+                {"TC358762", Rpi7Timing, nullptr, 0, 0, false, 154, 86, 0x45},
         };
-        static_assert(sizeof(Models) / sizeof(Models[0]) == size_t(BoardPanel::St7121) + 1, "a model a panel");
+        static_assert(sizeof(Models) / sizeof(Models[0]) == size_t(BoardPanel::Tc358762) + 1, "a model a panel");
 
         constexpr unsigned int ProbeTimeoutMs = 50;
         constexpr unsigned int ProbeRounds = 10;  // tried this many times, ProbeRetryMs apart:
@@ -277,6 +322,11 @@ Error DsiPanel::attach() {
                 _model = &DsiPanelModel::of(found->panel);
                 bmdsInfo("Display: %s panel, %ux%u%s", _model->name, unsigned(_model->timing.hActive),
                          unsigned(_model->timing.vActive), _model->tested ? "" : " (untested: its vendor's setup)");
+                if (_model->bridgeAddr != 0) {
+                        auto [device, derr] = _bus.device(_model->bridgeAddr, ProbeHz, ProbeTimeoutMs);
+                        if (derr.isError()) return derr;
+                        _bridge = device;
+                }
                 if (!brightnessWatcher.isCreated()) {
                         brightnessWatcher.create();
                         const Error werr = brightnessWatcher->start(StringView(bmdsConf_displayBrightness.key),
@@ -301,6 +351,32 @@ Error DsiPanel::prepare(const VideoTiming &timing, uint8_t lanes) {
 Error DsiPanel::linkUp(Scanout &scanout, bool rebuilt) {
         if (_model == nullptr) return Error::InvalidState;
         if (rebuilt && _set) return Error::Ok; // the panel kept its setup through the link's rebuild
+        if (_model->bridgeAddr != 0) {
+                // The bridge's own: the display's rails and resets come up through its power
+                // controller, then the bridge's registers go over the link's low-power writes.
+                if (_bridge == nullptr) return Error::InvalidState;
+                Error err = _bridge->writeRegister(McuRegPowerOn, 1, ProbeTimeoutMs);
+                if (err.isOk()) { // its nPWRDWN: the panel's rails up (the Linux driver's 100 tries)
+                        bool powered = false;
+                        for (unsigned int try1 = 0; try1 < McuPowerWaitMs && !powered; ++try1) {
+                                Task::sleep(1);
+                                auto [portb, perr] = _bridge->readRegister(McuRegPortb, ProbeTimeoutMs);
+                                if (perr.isOk()) powered = (portb & 1) == 0;
+                        }
+                        if (!powered) err = Error::Timeout;
+                }
+                for (size_t at = 0; err.isOk() && at < sizeof(BridgeInit) / sizeof(BridgeInit[0]); ++at) {
+                        const BridgeReg &wr = BridgeInit[at];
+                        const uint8_t    msg[] = {uint8_t(wr.reg), uint8_t(wr.reg >> 8), uint8_t(wr.value),
+                                                  uint8_t(wr.value >> 8), uint8_t(wr.value >> 16), uint8_t(wr.value >> 24)};
+                        err = scanout.genericWriteLong(ByteSpan(msg));
+                        if (err.isOk() && (wr.reg == 0x0464 || wr.reg == 0x0204)) Task::sleep(100); // the driver's waits
+                }
+                if (err.isOk()) err = _bridge->writeRegister(McuRegPorta, 0x04, ProbeTimeoutMs); // the panel's turn
+                _set = err.isOk();
+                if (err.isError()) bmdsWarn("Display: the bridge setup: %s", err.desc());
+                return err;
+        }
         Error err = send(scanout, SoftReset, sizeof(SoftReset), 0);
         if (err.isOk()) err = send(scanout, _model->init, _model->initBytes, _model->gapMs);
         _set = err.isOk();
@@ -318,15 +394,23 @@ Error DsiPanel::setOutput(bool on) {
 
 void DsiPanel::stopped() {
         (void)light(false);
+        if (_bridge != nullptr) (void)_bridge->writeRegister(McuRegPowerOn, 0, ProbeTimeoutMs); // the display back down
         if (_pwm) SystemPwm::stop(board().display.backlightPwm);
         _pwm = false;
         _set = false;
         return;
 }
 
-// The backlight: PWM at display/brightness on the board's channel, or the line alone (no PWM on
-// this board, or the channel not to be had: full on).
+// The backlight: the bridge model's power controller's PWM byte; else PWM at display/brightness on
+// the board's channel, or the line alone (no PWM on this board, or the channel not to be had: full
+// on).
 Error DsiPanel::light(bool on) {
+        if (_model != nullptr && _model->bridgeAddr != 0) {
+                _lit = on;
+                if (_bridge == nullptr) return Error::InvalidState;
+                const uint16_t share = on ? backlightPermille() : 0;
+                return _bridge->writeRegister(McuRegPwm, uint8_t(share * 255u / 1000u), ProbeTimeoutMs);
+        }
         const BoardDisplay &d = board().display;
         if (!d.backlight.isValid()) return Error::Ok;
         _lit = on;
@@ -345,6 +429,7 @@ Error DsiPanel::light(bool on) {
 }
 
 void DsiPanel::applyBrightness() {
+        if (_lit && _model != nullptr && _model->bridgeAddr != 0) { (void)light(true); return; } // its PWM byte
         if (_lit && _pwm) (void)SystemPwm::setDuty(board().display.backlightPwm, backlightPermille());
         return;
 }
@@ -366,6 +451,7 @@ uint16_t DsiPanel::backlightPermille() const {
 Error DsiPanel::setDimmed(bool dimmed) {
         if (_dimmed == dimmed) return Error::Ok;
         _dimmed = dimmed;
+        if (_model != nullptr && _model->bridgeAddr != 0) return _lit ? light(true) : Error::Ok; // its PWM byte
         if (_lit && _pwm) return SystemPwm::setDuty(board().display.backlightPwm, backlightPermille());
         return backlightHz() != 0 ? Error::Ok : Error::NotSupported; // on or off only: nothing to dim
 }

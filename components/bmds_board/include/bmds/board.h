@@ -169,6 +169,9 @@ enum class BoardPanel : uint8_t {
         Ili9881c, ///< Ilitek ILI9881C, 720×1280.
         St7123,   ///< Sitronix ST7123 (touch built in), 720×1280.
         St7121,   ///< Sitronix ST7121 (touch built in), 720×1280.
+        Tc358762, ///< Toshiba TC358762 DSI-to-DPI bridge behind an RGB888 panel: the Raspberry Pi
+                  ///< 7" touchscreen (800×480, one DSI lane, its ATTINY-compatible power
+                  ///< controller on I2C).
 };
 
 /** @brief How a board tells which of its panels is fitted, before the DSI link is up. */

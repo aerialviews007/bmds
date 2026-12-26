@@ -19,6 +19,7 @@
 BMDS_NAMESPACE_BEGIN
 
 class I2cBus;
+class I2cDevice;
 
 /**
  * @brief A MIPI-DSI panel model: its timing and the commands that set it up
@@ -40,6 +41,8 @@ struct DsiPanelModel {
                 bool           tested = false; ///< Seen working on a board.
                 uint16_t       widthMm = 0;    ///< Its active area's width, as `timing` stands (0: unknown).
                 uint16_t       heightMm = 0;   ///< And height: with the pixels, the density (`devplan/uiscale.md`).
+                uint8_t        bridgeAddr = 0; ///< Not a panel but a DSI-to-DPI bridge: the 7-bit address of
+                                               ///< its power controller (0: no bridge; `init` is still DCS).
 
                 /** @brief Returns the model of @p panel. */
                 static const DsiPanelModel &of(BoardPanel panel);
@@ -127,6 +130,7 @@ class DsiPanel final : public DisplayLink {
 
                 I2cBus              &_bus;
                 const DsiPanelModel *_model = nullptr;
+                I2cDevice           *_bridge = nullptr; // a bridge model's power controller (`bridgeAddr`)
                 bool                 _set = false;      // its commands sent since the scan started
                 bool                 _lit = false;      // the backlight on
                 bool                 _pwm = false;      // the backlight's PWM channel held
