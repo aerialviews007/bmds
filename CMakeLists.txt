@@ -17,7 +17,8 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
 
 # QEMU verification: its P4 model lacks the PIE vector instructions, so emu builds ask for the
-# scalar SIMD kernels (`-DEMU_SCALAR_SIMD=ON`); see components/bmds_core/include/bmds/simd.h.
+# scalar SIMD kernels and the glyph renderer's scalar asm twins (`-DEMU_SCALAR_SIMD=ON`); see
+# components/bmds_core/include/bmds/simd.h and bmds_ui/src/glyphrenderer.cpp.
 option(EMU_SCALAR_SIMD "Force scalar SIMD kernels (for QEMU's P4 without PIE)" OFF)
 if(EMU_SCALAR_SIMD)
     idf_build_set_property(COMPILE_OPTIONS "-DBMDS_EMU_SCALAR" APPEND)

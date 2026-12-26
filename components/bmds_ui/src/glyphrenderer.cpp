@@ -13,7 +13,9 @@
 #include <bmds/glyphrenderer.h>
 #include <bmds/utf8.h>
 
-#if defined(ESP_PLATFORM) && defined(__riscv_xespv) && defined(__riscv_xesploop)
+// (BMDS_EMU_SCALAR: as in simd.h - QEMU/esp-emu builds take the scalar twins; CMake's
+// EMU_SCALAR_SIMD defines it.)
+#if defined(ESP_PLATFORM) && defined(__riscv_xespv) && defined(__riscv_xesploop) && !defined(BMDS_EMU_SCALAR)
 #define BMDS_GLYPHS_PIE 1
 #else
 #define BMDS_GLYPHS_PIE 0
