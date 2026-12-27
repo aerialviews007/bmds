@@ -162,6 +162,20 @@ C5-side serial flash on real hardware is **(unverified on our bench — we have 
 to touch the C5's factory image; emulator gates ran 2.12.9)**. If this step ever goes
 wrong, §10.1 restores the factory image.
 
+**Multi-OS compatibility (this image is not BMDS-only):** the C5 hangs off the P4's
+SDMMC slot 1 inside the module, so "another OS" means another host driver on the P4.
+esp-hosted 3.x coprocessors advertise their SDIO datapath at boot (per-direction mode +
+buffer caps, TLV `EH_PRIV_SDIO_BUF_CONFIG`) and 3.x hosts adapt to what the CP declares —
+this build pins **packet mode** (one frame per transfer, the mode legacy hosts also
+require), which adaptive hosts handle. Protocol generation is the real gate: this is an
+RPC v2 coprocessor, so ESP-IDF `esp_wifi_remote` + esp_hosted 2.12.x–3.x hosts can use it
+as-is; RPC v1 (fg 1.x) hosts need a different CP personality. One feature caveat: this
+image is **Wi-Fi-only** (BT and the Ethernet bridge are compiled out) — an OS wanting
+those builds its own coprocessor image from `coprocessor/esp32c5` with those options on.
+Optional acceptance gate **(bench-only, unverified here)**: run an ESP-IDF
+`esp_wifi_remote` scan example on the P4 against this C5 image and expect normal scan
+results — that proves the multi-OS claim end-to-end.
+
 ## 5. Flash the ESP32-P4 (blank board)
 
 ### 5.1 Board setup
