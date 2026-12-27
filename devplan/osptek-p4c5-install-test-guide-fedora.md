@@ -399,6 +399,7 @@ tools/bmds-update --check root@bmds0 build-osptek_esp32p4c5/<board>.bmup  # chec
 | Permission denied on port | not re-logged-in after `usermod -aG dialout` |
 | `esptool` can't connect / `Connecting....` forever | S1 not towards P4; force download: hold **BOOT** (GPIO35) while power-cycling, release after banner |
 | Boot loops, partial writes | USB link flaky — drop `-b 460800` to default; reflash full image |
+| Flash refuses: `bootloader.bin` "requires chip revision v0.1–v1.0, connected chip v3.x" | module ships v3 silicon but the repo defaults assume pre-v3. Add `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` as a layered defaults file and reconfigure BOTH builds (rm the build dirs first); verify `grep SELECTS_REV build-*/sdkconfig` says "is not set". Don't `--force` |
 | Wi-Fi scan empty | antenna (IPEX on `LAN_OUT`) missing; move closer to AP; WPA3 join is slow — re-check `wifi` before declaring failure |
 | Wi-Fi never comes up at all | C5 slave image blank/foreign — see §10.1; if you skipped §4 the C5 still runs factory 2.12.9 (works, with the notice) |
 | `display compare` fails / no pixels | FPC orientation, 5V/GND jumpers, one DSI connector at a time (front FPC shares the lanes) |

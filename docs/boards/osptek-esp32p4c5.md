@@ -28,11 +28,11 @@ The module soldered to the carrier carries both silicon, in package:
 
 | Item | Value |
 |---|---|
-| Main SoC | ESP32-P4, 2× RISC-V HP + 1 LP core, 768 KB L2, TCM; pre-v3 revision settings apply |
+| Main SoC | ESP32-P4, 2× RISC-V HP + 1 LP core, 768 KB L2, TCM. Silicon revision varies by lot: the repo's root defaults assume pre-v3 (`SELECTS_REV_LESS_V3=y`), but the 2026-12-27 bench module reports **v3.2 @ 400 MHz** - v3 modules need `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` as a defaults overlay (see devplan/osptek-p4c5-install-test-guide-fedora.md §8) |
 | Coprocessor | **ESP32-C5** (dual-band 2.4/5 GHz Wi-Fi) — the module also exists in an ESP32-C6 variant; the carrier supports both, BMDS's definition is the C5 one |
 | Flash | 16 MB (module's) |
 | PSRAM | 32 MB in-package, 200 MHz like the other BMDS P4 boards |
-| Crystals | main 40 MHz **(unconfirmed: assumed; the schematic's only explicit X1 24 MHz is the camera module's MCLK oscillator)** |
+| Crystals | main 40 MHz (bench-confirmed 2026-12-27: esptool reports "Crystal frequency: 40MHz"; the schematic's only explicit X1 24 MHz is the camera module's MCLK oscillator) |
 | Serial number | none of its own: `chipMacSerial` |
 
 ## Wi-Fi: the module's own ESP32-C5
