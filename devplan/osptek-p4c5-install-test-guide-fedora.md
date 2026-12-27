@@ -169,11 +169,13 @@ Then set **S1 back up to P4** and continue to §5. `--chip esp32c5` is your safe
 esptool refuses if the P4 answers instead — the merged image goes at `0x0`, never
 `0x10000`, and this image must **never** go on the P4.
 
-Evidence: the build is verified against the pinned IDF on this host (2026-12-27, merged
-image sha256 `30be238ec975ab844fdc8624e57355240fc83d98fa77e801af502b6ae4ad05d9`); the
-C5-side serial flash on real hardware is **(unverified on our bench — we have never had
-to touch the C5's factory image; emulator gates ran 2.12.9)**. If this step ever goes
-wrong, §10.1 restores the factory image.
+Evidence (bench, 2026-12-27): the image builds against the pinned IDF and this exact
+procedure was run on a real module — `chip_id` answered as ESP32-C5 with 4 MB flash, the
+four `@flash_args` regions wrote and verified, and BMDS's Wi-Fi gate passed on the new
+slave image afterward. (Reference merged-image sha256 from our build:
+`30be238ec975ab844fdc8624e57355240fc83d98fa77e801af502b6ae4ad05d9` — rebuilds may differ
+byte-wise; hash what you flash.) If this step ever goes wrong, §10.1 restores the factory
+image.
 
 **Multi-OS compatibility (this image is not BMDS-only):** the C5 hangs off the P4's
 SDMMC slot 1 inside the module, so "another OS" means another host driver on the P4.
@@ -424,7 +426,7 @@ tools/bmds-update --check root@bmds0 build-osptek_esp32p4c5/<board>.bmup  # chec
 - **Emulator-captured (esp-emu 1.6.0, modelled C5/SD/panel/touch/codec) for these bytes:** boot to shell, Wi-Fi chain through DHCP+NTP+ping, SD mount/read, codec ID + 440 Hz tone at the I2S pads, panel+touch identification, shell language 18/18, BusyBox, YMODEM, jobs.
 - **Bench-only (the emulator ceiling):** visible pixels / DSI frame delivery (`display test`, `display compare`), touch coordinates, audible sound, USB device enumeration, PIE-at-PSRAM ELF runs (silicon-only rows).
 - **Bench-verified earlier for this board:** C5 SDIO link (CLK18/CMD19/D0-3 14-17, chip 0x17) against factory esp-hosted 2.12.9.
-- **Build-verified 2026-12-27 on this host:** `coprocessor/esp32c5` image (§4) compiles green against the pinned IDF after fix `820b101`; running 3.1.0 on a real C5 = not yet exercised here (gates were captured on 2.12.9).
+- **Bench-verified 2026-12-27 (user board):** §4 end-to-end on real hardware — C5 serial-flashed to BMDS's esp-hosted 3.1.0 (`@flash_args`, all regions verified) and **Wi-Fi came up under BMDS on it**. The earlier emulator gates ran the factory 2.12.9; the 3.1.0 path no longer needs an asterisk.
 
 ## 10. C5 firmware: recovery and re-install
 
