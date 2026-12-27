@@ -202,14 +202,21 @@ Expected: `Connecting....` then ESP32-P4 revision + a MAC-based chip id.
 
 ### 5.2 Flash everything (bootloader + partitions + app + recovery + rom)
 
-Simplest — let the build's own `flash_args` place all six regions
-(0x2000 bootloader, 0x8000 partition table, 0x10000 bmds.bin, 0x410000 recovery, 0x570000 ota_data, 0x600000 rom):
+From the build dir — `@flash_args` (generated next to it) places all six regions
+(0x2000 bootloader, 0x8000 partition table, 0x10000 bmds.bin, 0x410000 recovery, 0x570000 ota_data, 0x600000 rom)
+at the pinned speed:
 
 ```bash
-idf.py -B build-osptek_esp32p4c5 -p /dev/ttyACM0 flash
+cd build-osptek_esp32p4c5
+esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 \
+  --before default-reset --after hard-reset write-flash @flash_args
+cd ..
 ```
 
-One-image alternative (useful to keep a single `read_flash 0x0 0x1000000` backup later):
+(Don't use `idf.py flash` for this board: its defaults hung at "Uploading stub flasher..."
+on the bench; the explicit esptool command is what works.)
+
+Single-image alternative (useful to keep a `read_flash 0x0 0x1000000` backup later):
 
 ```bash
 cd build-osptek_esp32p4c5
