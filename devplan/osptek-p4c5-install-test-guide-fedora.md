@@ -311,7 +311,13 @@ clock
 
 Expected (captured): 3/3 replies, 0% loss; `clock` shows real UTC (NTP ran on link-up).
 
-### Gate 2 — audio (ES8311 → NS4150B amp → J9)
+### Gate 2 — audio (ES8311 → NS4150B amp → J9) — PARKED on this bench
+
+No MX1.25 speaker available; also planned mod: an external I2S DAC with a headphone jack
+tapped off the same I2S0 bus (MCLK 13 / BCLK 12 / WS 10 / DOUT 9 — a config-free PCM5102A
+listens to the same stream, no BMDS change; the built-in ES8311 chain has no headphone
+output). A truly independent second audio device would need new BMDS work: one output
+device is modelled (I2S0), and I2S1 is already the capture controller. Until then:
 
 ```
 audio start
@@ -385,7 +391,7 @@ a card's `autoexec.sh` overrides it.
 |---|---|
 | 0 version/log | version prints, `log show` clean |
 | 1 Wi-Fi | `wifi` joined, ping 0% loss, `clock` real time |
-| 2 Audio | tone audible, ID 0x83/0x11, status running |
+| 2 Audio (parked: no speaker; external-DAC mod planned) | codec ID 0x83/0x11, status running (audible tone deferred) |
 | 3 SD | listed, `hello.txt` prints |
 | 4 USB | keyboard types, mouse enumerates, stats clean |
 | 5 Display | identifies, pattern visible, desktop+touch live, `display compare` passes |
