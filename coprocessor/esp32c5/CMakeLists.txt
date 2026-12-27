@@ -19,4 +19,3 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # This machine's paths out of the image (as the firmware's: devplan/debuginfo.md §13b).
 idf_build_set_property(COMPILE_OPTIONS "-ffile-prefix-map=${BMDS_REPOSITORY}=/BMDS" APPEND)
 project(coprocessor) # coprocessor.bin, as every coprocessor/ project
-idf_component_register(SRCS "main.c" PRIV_REQUIRES esp_hosted nvs_flash esp_event)
