@@ -104,8 +104,11 @@ and 2-lane 820 Mbps link differ from the Pi display's).
 - **CSI camera** (24-pin front + a 15-pin Pi-compatible rear), PoE Ethernet adapter (RMII on 48-52 via
   its own adapter), ES8311 mic, and the 2x17 headers J2 (P4 GPIOs 22-34, 46-54, the FS PHY pads, the
   coprocessor's UART) and J4 (GPIO0, 54, the coprocessor's IO 4-6/9/14/15/23-28, +3V3/VIN_5V/GND):
-  not driven; J2/J4's full pin order could not be trusted from the schematic's text layer, so the board
-  definition lists the pads but no `connectors` table.
+  not driven. J2/J4's mapping is **bench-confirmed 2026-12-27**: the carrier silkscreen labels every
+  header pin directly as `IOx` = that GPIO number, so the mapping is read off the board itself. (OSPTek
+  still publishes no text-form connector table, so the board definition lists the pads, no `connectors`
+  table.) Note this covers the J2/J4 headers only - the J6 display FPC's exact pin order remains
+  unconfirmed and §5.3's continuity procedure stands.
 - **No status LED.** BOOT button: GPIO35 (a boot strapping pin; shared with the download mux).
 
 ## Building

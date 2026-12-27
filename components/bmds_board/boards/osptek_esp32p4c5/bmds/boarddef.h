@@ -27,7 +27,9 @@ BMDS_NAMESPACE_BEGIN
 
 namespace Detail {
 
-        // Every pad the carrier connects (devplan/io.md §3.1), from the V1.5 schematic. The front
+        // Every pad the carrier connects (devplan/io.md §3.1), from the V1.5 schematic. Bench-confirmed
+        // 2026-12-27: the silkscreen marks each J2/J4 header pin as IOx = its GPIO number, so header
+        // wiring reads off the board. (J6's FPC pin order remains unconfirmed.) The front
         // 30-pin DSI glass and the camera are not driven by BMDS yet: their lines are Free. Fixed
         // pads are changed only by force; Device pads are claimed by their drivers while they run.
         inline constexpr BoardPin BoardPins[] = {
