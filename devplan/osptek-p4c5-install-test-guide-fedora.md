@@ -164,7 +164,7 @@ wrong, §10.1 restores the factory image.
 
 ## 5. Flash the ESP32-P4 (blank board)
 
-### 4.1 Board setup
+### 5.1 Board setup
 
 - Cable on **J7** (the Type-C next to the DBG labels) to the Fedora PC.
 - Switch **S1 towards P4**.
@@ -178,7 +178,7 @@ esptool --chip esp32p4 -p /dev/ttyUSB0 chip_id
 
 Expected: `Connecting....` then ESP32-P4 revision + a MAC-based chip id.
 
-### 4.2 Flash everything (bootloader + partitions + app + recovery + rom)
+### 5.2 Flash everything (bootloader + partitions + app + recovery + rom)
 
 Simplest — let the build's own `flash_args` place all six regions
 (0x2000 bootloader, 0x8000 partition table, 0x10000 bmds.bin, 0x410000 recovery, 0x570000 ota_data, 0x600000 rom):
@@ -204,7 +204,7 @@ esptool --chip esp32p4 -p /dev/ttyUSB0 -b 460800 \
 **Integrity habit:** `sha256sum` the file you flash and record it. Never flash a `.bin`
 that was ever *booted in an emulator* — the guest writes boot records back into the file.
 
-### 4.3 First boot / console
+### 5.3 First boot / console
 
 Same CH343 link, 115200 8N1:
 
