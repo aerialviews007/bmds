@@ -12,3 +12,11 @@ CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_SD_ENABLE_SDIO_SUPPORT=y
 
 CONFIG_BMDS_BOARD_OSPTEK_ESP32P4C5=y
+
+# Silicon revision: the 2026-12-27 bench module is ESP32-P4 **v3.2** (esptool's chip-info;
+# ROM banner "esp32p4-eco2-20260108", crystal 40MHz). The repository's root default
+# assumes pre-v3 (SELECTS_REV_LESS_V3=y); its bootloader then dies silently on v3 silicon -
+# the ROM loads it, jumps in, and only the watchdog speaks (CHIP_WDT_RESET loop, no 2nd-
+# stage banner). Overriding the root here makes every board build (main and recovery) take
+# the v3 path. A pre-v3 module, if one turns up, would need =y again - unverified.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n

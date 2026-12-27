@@ -116,6 +116,11 @@ idf.py -B build-osptek_esp32p4c5 build
 idf.py -B build-osptek_esp32p4c5 update
 ```
 
+The board's own `sdkconfig.defaults` now pins `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n`
+(the bench module is v3.2 silicon — see §8's watchdog-loop row). If a checkout predates
+that commit, layer that line in via a defaults file and reconfigure; never `--force`
+the pre-v3 bootloader onto v3 silicon.
+
 Pitfalls worth knowing (all cost someone a build cycle):
 - A build dir remembers its project — never reuse one across root/`recovery/`; `rm -rf` and reconfigure.
 - Never hand-edit the generated `sdkconfig`; board config lives in layered `sdkconfig.defaults` files and manual edits get re-applied over.
@@ -406,7 +411,7 @@ tools/bmds-update --check root@bmds0 build-osptek_esp32p4c5/<board>.bmup  # chec
 | Permission denied on port | not re-logged-in after `usermod -aG dialout` |
 | `esptool` can't connect / `Connecting....` forever | S1 not towards P4; force download: hold **BOOT** (GPIO35) while power-cycling, release after banner |
 | Boot loops, partial writes | USB link flaky — drop `-b 460800` to default; reflash full image |
-| Flash refuses: `bootloader.bin` "requires chip revision v0.1–v1.0, connected chip v3.x" | module ships v3 silicon but the repo defaults assume pre-v3. Add `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` as a layered defaults file and reconfigure BOTH builds (rm the build dirs first); verify `grep SELECTS_REV build-*/sdkconfig` says "is not set". Don't `--force` |
+| Flash refuses: `bootloader.bin` "requires chip revision v0.1–v1.0, connected chip v3.x" — or — it flashes but only a `CHIP_WDT_RESET` loop follows, with silence after `entry` (no 2nd-stage banner) | the module is v3 silicon and the checkout predates the board-default fix (`SELECTS_REV_LESS_V3=n` in the board defaults). `rm -rf build-recovery-osptek_esp32p4c5 build-osptek_esp32p4c5`, reconfigure from the updated branch, gate with `grep SELECTS_REV build-*/sdkconfig` (must say "is not set"), reflash. Don't `--force` |
 | Wi-Fi scan empty | antenna (IPEX on `LAN_OUT`) missing; move closer to AP; WPA3 join is slow — re-check `wifi` before declaring failure |
 | Wi-Fi never comes up at all | C5 slave image blank/foreign — see §10.1; if you skipped §4 the C5 still runs factory 2.12.9 (works, with the notice) |
 | `display compare` fails / no pixels | FPC orientation, 5V/GND jumpers, one DSI connector at a time (front FPC shares the lanes) |
