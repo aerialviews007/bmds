@@ -39,25 +39,29 @@ sudo dnf groupinstall "@Development Tools"     # optional: host unit tests only
 
 ### 1.2 Serial port access (CH343P on J7)
 
-Fedora kernels ship the in-tree `ch343` driver (kernel ≥ 6.6), no manual module needed.
+The CH343P is a **CDC-ACM** device — the kernel's stock `cdc-acm` driver binds it and it
+shows up as **`/dev/ttyACM0`** (NOT `/dev/ttyUSB*`; there is no in-tree `ch343` driver,
+the vendor `ch343ser_linux` module is optional and only for GPIO/extra features). No
+driver install needed on Fedora.
+
 Give your user access to the port:
 
 ```bash
 sudo usermod -aG dialout $USER    # then log out and back in
 ```
 
-Plug J7 in and confirm the device appears:
+Plug J7 in and find the port:
 
 ```bash
-dmesg | tail          # expect "ch343 ... converter now attached to ttyUSB0"
-ls /dev/ttyUSB*
+ls /dev/ttyACM*                   # a new ACM entry appears
+ls /dev/serial/by-id/             # stable name: usb-1a86_USB_Single_Serial_...-if00
+lsusb | grep 1a86                 # "QinHeng Electronics USB Single Serial" (1a86:55d3)
 ```
 
-`lsusb` shows the bridge as `1a86:55d3`. If the port works erratically, ModemManager may
-be probing it; per Fedora docs, blacklist the device via a udev tagging rule
-(`TAG+="uaccess"` alone is not enough — `sudo dnf install modem-manager-gui`-style
-`MM_BROADBAND` disable is overkill; the one-liner is:
-`echo -e 'SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ENV{ID_MM_DEVICE_IGNORE}="1"' | sudo tee /etc/udev/rules.d/99-ch343.rules && sudo udevadm control --reload`).
+Plug/unplug and diff `ls /dev/ttyACM*` if unsure which ACM number it is. Kernel log lines
+(if any) come from `cdc_acm`, not `ch343`: `journalctl -k | grep -i acm`. If the port
+works erratically, ModemManager may be probing it — ignore it:
+`echo -e 'SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ENV{ID_MM_DEVICE_IGNORE}="1"' | sudo tee /etc/udev/rules.d/99-ch343.rules && sudo udevadm control --reload`.
 
 ### 1.3 ESP-IDF (pinned — the repo is developed against this exact commit)
 
@@ -147,7 +151,7 @@ cd ..
 Flash it (same J7 cable, but the board's slide switch **S1 down = C5**, up = P4):
 
 ```bash
-esptool --chip esp32c5 -p /dev/ttyUSB0 -b 460800 \
+esptool --chip esp32c5 -p /dev/ttyACM0 -b 460800 \
   --before default-reset --after hard-reset \
   write_flash 0x0 build-c5/c5_esp-hosted_3.1.0_merged_0x0.bin
 ```
@@ -187,7 +191,7 @@ results — that proves the multi-OS claim end-to-end.
 Confirm the link:
 
 ```bash
-esptool --chip esp32p4 -p /dev/ttyUSB0 chip_id
+esptool --chip esp32p4 -p /dev/ttyACM0 chip_id
 ```
 
 Expected: `Connecting....` then ESP32-P4 revision + a MAC-based chip id.
@@ -198,7 +202,7 @@ Simplest — let the build's own `flash_args` place all six regions
 (0x2000 bootloader, 0x8000 partition table, 0x10000 bmds.bin, 0x410000 recovery, 0x570000 ota_data, 0x600000 rom):
 
 ```bash
-idf.py -B build-osptek_esp32p4c5 -p /dev/ttyUSB0 flash
+idf.py -B build-osptek_esp32p4c5 -p /dev/ttyACM0 flash
 ```
 
 One-image alternative (useful to keep a single `read_flash 0x0 0x1000000` backup later):
@@ -211,7 +215,7 @@ python -m esptool --chip esp32p4 merge_bin --output merged_flash.bin \
   0x10000 bmds.bin 0x410000 ../build-recovery-osptek_esp32p4c5/bmds_recovery.bin \
   0x570000 ota_data_initial.bin 0x600000 rom/rom.bin --fill-flash-size 16MB
 cd ..
-esptool --chip esp32p4 -p /dev/ttyUSB0 -b 460800 \
+esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 \
   --before default-reset --after hard-reset write_flash 0x0 build-osptek_esp32p4c5/merged_flash.bin
 ```
 
@@ -223,8 +227,8 @@ that was ever *booted in an emulator* — the guest writes boot records back int
 Same CH343 link, 115200 8N1:
 
 ```bash
-idf.py -B build-osptek_esp32p4c5 -p /dev/ttyUSB0 monitor    # exit Ctrl-]
-# or, plain:  python -m serial.tools.miniterm /dev/ttyUSB0 115200
+idf.py -B build-osptek_esp32p4c5 -p /dev/ttyACM0 monitor    # exit Ctrl-]
+# or, plain:  python -m serial.tools.miniterm /dev/ttyACM0 115200
 ```
 
 Expected: two-stage bootloader banner (16MB flash, 32MB PSRAM lines), then BMDS stage
@@ -387,7 +391,7 @@ tools/bmds-update --check root@bmds0 build-osptek_esp32p4c5/<board>.bmup  # chec
 
 | Symptom | Cause / fix |
 |---|---|
-| No `/dev/ttyUSB*` on plug | data-less cable; or kernel lacks ch343 (Fedora ≥ F40 fine) — `modprobe ch343`; `journalctl -k \| grep -i ch343` |
+| No new `/dev/ttyACM*` on plug | data-less cable; check `lsusb \| grep 1a86` — should list `1a86:55d3 USB Single Serial` (cdc-acm binds it; there is no ch343 kernel driver) |
 | Permission denied on port | not re-logged-in after `usermod -aG dialout` |
 | `esptool` can't connect / `Connecting....` forever | S1 not towards P4; force download: hold **BOOT** (GPIO35) while power-cycling, release after banner |
 | Boot loops, partial writes | USB link flaky — drop `-b 460800` to default; reflash full image |
@@ -432,7 +436,7 @@ sha256 `a9b2eaec9428ba37fc4aec23f16908462215eecef230e61ffab8b44f81c39a73`):
 3. Flash the merged image at `0x0`:
 
    ```bash
-   esptool --chip esp32c5 -p /dev/ttyUSB0 -b 460800 \
+   esptool --chip esp32c5 -p /dev/ttyACM0 -b 460800 \
      write_flash 0x0 firmware/ESP32-C5_ESP-Hosted_v2.12.9_merged_0x0.bin
    ```
 
