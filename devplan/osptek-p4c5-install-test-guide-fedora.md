@@ -30,12 +30,14 @@
 ### 1.1 Base packages
 
 ```bash
-sudo dnf install git git-lfs python3 which
+sudo dnf install git git-lfs python3 which cmake ninja-build
 sudo dnf groupinstall "@Development Tools"     # optional: host unit tests only
 ```
 
 `git-lfs` is required — repo assets (PNGs etc.) are LFS-tracked and a build fails with
-"isn't a PNG (an LFS pointer?)" without it.
+"isn't a PNG (an LFS pointer?)" without it. `cmake`/`ninja-build` are needed explicitly:
+if they're missing, `idf.py` dies at step one with `"cmake" must be available on the
+PATH` — don't rely on IDF's `install.sh` to have pulled them.
 
 ### 1.2 Serial port access (CH343P on J7)
 
